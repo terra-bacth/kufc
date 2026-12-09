@@ -155,6 +155,31 @@
   }
 
   /* ---------- 4. Counters ---------- */
+  function burstConfetti(el) {
+    if (reduce) return;
+    var host = el.closest('.gstat') || el.closest('.stat') || el.parentElement;
+    if (!host) return;
+    if (host._confettiDone) return;
+    host._confettiDone = true;
+    var colors = ['#ffb901', '#ffd36a', '#fff0c2', '#f7f2ea', '#ff8f5a'];
+    for (var i = 0; i < 16; i++) {
+      (function (idx) {
+        var p = document.createElement('span');
+        var size = 4 + Math.random() * 6;
+        var dx = (Math.random() - 0.5) * 180;
+        var dy = -30 - Math.random() * 110;
+        var rot = (Math.random() - 0.5) * 420;
+        p.style.cssText = 'position:absolute;left:' + (15 + Math.random() * 70) + '%;top:38%;width:' + size.toFixed(1) + 'px;height:' + (size * 0.55).toFixed(1) + 'px;background:' + colors[idx % colors.length] + ';border-radius:2px;pointer-events:none;z-index:5;opacity:1;transform:translate3d(0,0,0) rotate(0deg);transition:transform .95s cubic-bezier(.2,.8,.2,1),opacity .95s ease;';
+        host.appendChild(p);
+        window.requestAnimationFrame(function () {
+          p.style.transform = 'translate3d(' + dx.toFixed(0) + 'px,' + dy.toFixed(0) + 'px,0) rotate(' + rot.toFixed(0) + 'deg)';
+          p.style.opacity = '0';
+        });
+        window.setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 1000);
+      })(i);
+    }
+  }
+
   function runCounter(el) {
     var target = parseInt(el.getAttribute('data-target'), 10) || 0;
     if (reduce) { el.textContent = String(target); return; }
@@ -163,7 +188,11 @@
       if (start === null) start = ts;
       var p = Math.min((ts - start) / dur, 1);
       el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) window.requestAnimationFrame(step);
+      if (p < 1) {
+        window.requestAnimationFrame(step);
+      } else {
+        burstConfetti(el);
+      }
     }
     window.requestAnimationFrame(step);
   }
@@ -275,10 +304,12 @@
     });
   }
 
-  /* ---------- 9. Hero ball: pointer parallax + scroll kick ---------- */
+  /* ---------- 9. Hero crest orb: pointer parallax + scroll motion ---------- */
   var heroBall = document.getElementById('heroBall');
   var hero = document.getElementById('hero');
   var heroRings = Array.prototype.slice.call(document.querySelectorAll('.hero__ring'));
+  var heroOrb = document.getElementById('heroOrb');
+  var heroCrest = heroOrb ? heroOrb.querySelector('.hero-orb__crest-wrap') : null;
   if (heroBall && hero && !reduce) {
     var targetX = 0, targetY = 0, curX = 0, curY = 0;
     var scrollY = 0, rafId = null, heroH = 1;
@@ -305,12 +336,15 @@
       var baseY = -44; // matches CSS desktop baseline
       if (window.innerWidth <= 980) baseY = -20;
       if (window.innerWidth <= 760) baseY = 0;
-      var moveX = curX * 28;
-      var moveY = baseY + (curY * 18) + (p * 160);
-      var rot = (curX * 10) + (p * 55);
-      var scale = 1 - Math.min(p, 1) * 0.06;
-      heroBall.style.transform = 'translate3d(' + moveX.toFixed(2) + 'px, calc(' + moveY.toFixed(2) + '% + ' + (p * 40).toFixed(1) + 'px), 0) rotate(' + rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
-      heroBall.style.opacity = String(1 - Math.min(p, 1) * 0.15);
+      var moveX = curX * 32;
+      var moveY = baseY + (curY * 18) + (p * 140);
+      var rot = (curX * 8) + (p * 35);
+      var scale = 1 - Math.min(p, 1) * 0.05;
+      heroBall.style.transform = 'translate3d(' + moveX.toFixed(2) + 'px, calc(' + moveY.toFixed(2) + '% + ' + (p * 36).toFixed(1) + 'px), 0) rotate(' + rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
+      heroBall.style.opacity = String(1 - Math.min(p, 1) * 0.12);
+      if (heroCrest) {
+        heroCrest.style.transform = 'translate3d(' + (curX * -10).toFixed(1) + 'px,' + (curY * -10).toFixed(1) + 'px,0) rotateY(' + (curX * 14).toFixed(1) + 'deg) rotateX(' + (-curY * 14).toFixed(1) + 'deg)';
+      }
       for (var ri = 0; ri < heroRings.length; ri++) {
         var depth = ri === 0 ? 10 : 18;
         heroRings[ri].style.transform = 'translateY(-46%) translate(' + (-curX * depth).toFixed(1) + 'px,' + (-curY * depth).toFixed(1) + 'px)';
@@ -384,7 +418,50 @@
     }
   }
 
-  /* ---------- 12. Lightbox ---------- */
+  /* ---------- 12. Manifesto scroll-velocity madness ---------- */
+  var manifestoTrack = document.querySelector('.manifesto__track');
+  if (manifestoTrack && !reduce) {
+    var mOff = 0, mLastY = window.pageYOffset || document.documentElement.scrollTop, mVel = 0;
+    manifestoTrack.style.animation = 'none';
+    function tickManifesto() {
+      var y = window.pageYOffset || document.documentElement.scrollTop;
+      var delta = y - mLastY;
+      mLastY = y;
+      mVel = mVel * 0.92 + delta * 0.08;
+      mOff -= (0.7 + Math.min(Math.abs(mVel), 40) * 0.7);
+      var half = manifestoTrack.scrollWidth / 2;
+      if (half > 0) {
+        while (mOff <= -half) mOff += half;
+        while (mOff > 0) mOff -= half;
+      }
+      manifestoTrack.style.transform = 'translate3d(' + mOff.toFixed(1) + 'px,0,0)';
+      window.requestAnimationFrame(tickManifesto);
+    }
+    window.requestAnimationFrame(tickManifesto);
+  }
+
+  /* ---------- 13. Player card tilt ---------- */
+  if (!reduce && window.matchMedia('(pointer: fine)').matches) {
+    Array.prototype.slice.call(document.querySelectorAll('.player')).forEach(function (card) {
+      card.addEventListener('pointerenter', function () {
+        card.style.transition = 'transform 0.12s linear, border-color 0.35s, box-shadow 0.45s';
+      });
+      card.addEventListener('pointermove', function (e) {
+        var r = card.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - 0.5;
+        var y = (e.clientY - r.top) / r.height - 0.5;
+        card.style.transform = 'perspective(900px) translateY(-6px) rotateX(' + (-y * 7).toFixed(2) + 'deg) rotateY(' + (x * 9).toFixed(2) + 'deg)';
+        card.style.boxShadow = (x * -20).toFixed(1) + 'px ' + (18 - y * 15).toFixed(1) + 'px 45px -28px rgba(0,0,0,0.85)';
+      });
+      card.addEventListener('pointerleave', function () {
+        card.style.transition = '';
+        card.style.transform = '';
+        card.style.boxShadow = '';
+      });
+    });
+  }
+
+  /* ---------- 13. Lightbox ---------- */
   var lightbox = document.getElementById('lightbox');
   var lightboxImg = document.getElementById('lightboxImg');
   var lightboxCap = document.getElementById('lightboxCap');

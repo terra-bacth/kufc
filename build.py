@@ -53,6 +53,15 @@ IMAGES = {
     "POSTER_WAKAD": "poster-wakad.jpg",
     "COMMUNITY": "community.jpg",
 }
+
+# Extra images from assets/ig (small, used for variety).
+IG_IMAGES = {
+    "NTB_0": "2026-08-09-never-the-best__0.jpg",
+    "NTB_1": "2026-08-09-never-the-best__1.jpg",
+    "NTB_2": "2026-08-09-never-the-best__2.jpg",
+    "NTB_4": "2026-08-09-never-the-best__4.jpg",
+    "NTB_5": "2026-08-09-never-the-best__5.jpg",
+}
 VIDEOS = {
     "VID_CLIP": ("kaizen-clip.mp4", "video/mp4"),
     "VID_FULL": ("club-film.mp4", "video/mp4"),
@@ -118,6 +127,16 @@ def main() -> None:
         total += p.stat().st_size
         if token == "HERO":
             style = style.replace("__IMG_HERO__", uri)     # hero fallback lives in CSS
+        html = html.replace("__IMG_%s__" % token, uri)
+
+    ig_dir = ROOT / "assets" / "ig"
+    for token, name in IG_IMAGES.items():
+        p = ig_dir / name
+        if not p.exists():
+            print("! missing IG image:", p)
+            continue
+        uri = data_uri(p, "image/jpeg")
+        total += p.stat().st_size
         html = html.replace("__IMG_%s__" % token, uri)
 
     for token, (name, mime) in VIDEOS.items():

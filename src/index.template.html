@@ -116,75 +116,25 @@ __STYLE__
     <span class="hero__pitchline"></span>
   </div>
 
-  <!-- The moving football (signature) -->
+  <!-- The moving crest orb (signature) -->
   <div class="hero-ball" id="heroBall" aria-hidden="true">
     <div class="hero-ball__glow"></div>
     <div class="hero-ball__shadow"></div>
-    <svg class="hero-ball__svg" id="heroBallSvg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img">
-      <defs>
-        <radialGradient id="ballShade" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stop-color="#fffaf0"/>
-          <stop offset="35%" stop-color="#f0e4d4"/>
-          <stop offset="75%" stop-color="#c9b8a8"/>
-          <stop offset="100%" stop-color="#7a6a60"/>
-        </radialGradient>
-        <radialGradient id="ballGloss" cx="30%" cy="28%" r="32%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </radialGradient>
-        <clipPath id="ballClip"><circle cx="100" cy="100" r="92"/></clipPath>
-        <filter id="ballSeam" x="-5%" y="-5%" width="110%" height="115%">
-          <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#000" flood-opacity="0.25"/>
-        </filter>
-      </defs>
-      <g clip-path="url(#ballClip)">
-        <!-- base -->
-        <circle cx="100" cy="100" r="96" fill="url(#ballShade)"/>
-        <!-- panel shading -->
-        <ellipse cx="100" cy="108" rx="96" ry="86" fill="none" stroke="#000" stroke-opacity="0.05" stroke-width="18"/>
-        <!-- pentagons (dark) -->
-        <g fill="#231718" fill-opacity="0.92" stroke="#3a2a2a" stroke-width="1.2" filter="url(#ballSeam)">
-          <polygon points="100,38 126,57 116,88 84,88 74,57"/>
-          <polygon points="168,82 176,114 152,136 136,116 146,86"/>
-          <polygon points="32,82 54,86 64,116 48,136 24,114"/>
-          <polygon points="62,150 84,140 104,156 96,186 66,182"/>
-          <polygon points="138,150 134,182 104,186 96,156 116,140"/>
-        </g>
-        <!-- seam lines connecting pentagons -->
-        <g fill="none" stroke="#2a1e1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="100,38 126,57 116,88 84,88 74,57"/>
-          <line x1="100" y1="38" x2="100" y2="10"/>
-          <line x1="126" y1="57" x2="146" y2="86"/>
-          <line x1="74" y1="57" x2="54" y2="86"/>
-          <line x1="84" y1="88" x2="64" y2="116"/>
-          <line x1="116" y1="88" x2="136" y2="116"/>
-          <line x1="64" y1="116" x2="84" y2="140"/>
-          <line x1="136" y1="116" x2="116" y2="140"/>
-          <line x1="84" y1="140" x2="96" y2="156"/>
-          <line x1="116" y1="140" x2="104" y2="156"/>
-          <line x1="104" y1="156" x2="96" y2="156"/>
-          <line x1="62" y1="150" x2="34" y2="160"/>
-          <line x1="138" y1="150" x2="166" y2="160"/>
-          <line x1="96" y1="186" x2="90" y2="200"/>
-          <line x1="104" y1="186" x2="110" y2="200"/>
-          <line x1="168" y1="82" x2="190" y2="68"/>
-          <line x1="32" y1="82" x2="10" y2="68"/>
-          <line x1="152" y1="136" x2="176" y2="150"/>
-          <line x1="48" y1="136" x2="24" y2="150"/>
-          <line x1="176" y1="114" x2="200" y2="118"/>
-          <line x1="24" y1="114" x2="0" y2="118"/>
-        </g>
-        <!-- subtle panel highlights -->
-        <path d="M100 38 L126 57 L116 88 L84 88 L74 57 Z" fill="#fff" fill-opacity="0.06"/>
-        <path d="M54 86 L74 57 L84 88 L64 116 Z" fill="#fff" fill-opacity="0.04"/>
-        <!-- gloss -->
-        <ellipse cx="72" cy="62" rx="38" ry="28" fill="url(#ballGloss)"/>
-        <!-- rim shadow -->
-        <circle cx="100" cy="100" r="92" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="10"/>
-      </g>
-      <!-- outer rim -->
-      <circle cx="100" cy="100" r="92" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="1.5"/>
-    </svg>
+    <div class="hero-orb" id="heroOrb">
+      <div class="hero-orb__ring hero-orb__ring--outer"></div>
+      <div class="hero-orb__ring hero-orb__ring--inner"></div>
+      <div class="hero-orb__orbit hero-orb__orbit--a">
+        <span class="hero-orb__dot"></span>
+      </div>
+      <div class="hero-orb__orbit hero-orb__orbit--b">
+        <span class="hero-orb__dot hero-orb__dot--gold"></span>
+      </div>
+      <div class="hero-orb__crest-wrap">
+        <div class="hero-orb__crest-glow"></div>
+        <img class="hero-orb__crest" src="__IMG_CREST__" alt="" width="256" height="353" decoding="async" fetchpriority="high">
+      </div>
+      <div class="hero-orb__scan"></div>
+    </div>
   </div>
 
   <div class="wrap hero__body">
@@ -340,7 +290,7 @@ __STYLE__
       <div class="method__visuals">
         <article class="mvisual is-active" id="mPanel0" data-step-panel="0">
           <div class="mvisual__media">
-            <img src="__IMG_ACTION_1__" alt="Kaizen United players training with intensity on the pitch" loading="lazy" decoding="async">
+            <img src="__IMG_ACTION_2__" alt="Kaizen United players training with intensity on the pitch" loading="lazy" decoding="async">
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>01</span> The training</div>
           </div>
@@ -352,7 +302,7 @@ __STYLE__
 
         <article class="mvisual" id="mPanel1" data-step-panel="1">
           <div class="mvisual__media">
-            <img src="__IMG_COMMUNITY__" alt="Kaizen United players during a team moment" loading="lazy" decoding="async">
+            <img src="__IMG_ACTION_3__" alt="Kaizen United players battling for the ball" loading="lazy" decoding="async">
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>02</span> The mindset</div>
           </div>
@@ -364,7 +314,7 @@ __STYLE__
 
         <article class="mvisual" id="mPanel2" data-step-panel="2">
           <div class="mvisual__media">
-            <img src="__IMG_TEAM_CRUSADERS__" alt="Kaizen United squad lifting a trophy" loading="lazy" decoding="async">
+            <img src="__IMG_ACTION_4__" alt="Kaizen United players pushing forward on matchday" loading="lazy" decoding="async">
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>03</span> The pathway</div>
           </div>
@@ -557,16 +507,16 @@ __STYLE__
 <!-- ═══════════ PITCH STRIP ═══════════ -->
 <div class="pitch-strip" aria-label="On the pitch">
   <figure class="pitch-strip__item" data-reveal="fade">
-    <img src="__IMG_ACTION_1__" alt="Kaizen United in action on the pitch" loading="lazy" decoding="async">
+    <img src="__IMG_NTB_0__" alt="Kaizen United goalkeeper in action on the turf" loading="lazy" decoding="async">
   </figure>
   <figure class="pitch-strip__item" data-reveal="fade">
-    <img src="__IMG_ACTION_2__" alt="Matchday intensity for Kaizen United" loading="lazy" decoding="async">
+    <img src="__IMG_NTB_2__" alt="Kaizen United player controlling the ball" loading="lazy" decoding="async">
   </figure>
   <figure class="pitch-strip__item" data-reveal="fade">
-    <img src="__IMG_ACTION_3__" alt="Kaizen United player competing for the ball" loading="lazy" decoding="async">
+    <img src="__IMG_NTB_4__" alt="Kaizen United player driving forward under pressure" loading="lazy" decoding="async">
   </figure>
   <figure class="pitch-strip__item" data-reveal="fade">
-    <img src="__IMG_ACTION_4__" alt="Kaizen United on matchday" loading="lazy" decoding="async">
+    <img src="__IMG_NTB_1__" alt="Kaizen United matchday action in PCMC" loading="lazy" decoding="async">
   </figure>
   <div class="pitch-strip__overlay" aria-hidden="true">
     <span class="pitch-strip__text">On the pitch · PCMC</span>
@@ -589,7 +539,7 @@ __STYLE__
 
     <div class="cards">
       <article class="pcard" data-reveal>
-        <img class="pcard__img" src="__IMG_TEAM_WAKAD__" alt="Junior Kaizen United players at a tournament" width="640" height="396" loading="lazy" decoding="async">
+        <img class="pcard__img" src="__IMG_ACTION_1__" alt="Junior Kaizen United players in action" width="640" height="396" loading="lazy" decoding="async">
         <div class="pcard__body">
           <div class="pcard__age">Junior development · U8 — U12</div>
           <h3>Learn to love it</h3>
@@ -603,7 +553,7 @@ __STYLE__
 
       <article class="pcard" data-reveal>
         <span class="tag">Most popular</span>
-        <img class="pcard__img" src="__IMG_TEAM_FUTURESIX__" alt="Kaizen United youth squad celebrating a win" width="640" height="632" loading="lazy" decoding="async">
+        <img class="pcard__img" src="__IMG_COMMUNITY__" alt="Kaizen United youth squad together" width="640" height="632" loading="lazy" decoding="async">
         <div class="pcard__body">
           <div class="pcard__age">Youth elite · U13 — U17</div>
           <h3>Train like a pro</h3>
@@ -652,7 +602,7 @@ __STYLE__
 
     <figure style="margin:0" data-reveal="scale">
       <div class="film">
-        <video class="film__poster" id="clubFilm" controls playsinline preload="none" poster="__IMG_COMMUNITY__">
+        <video class="film__poster" id="clubFilm" controls playsinline preload="none" poster="__IMG_NTB_5__">
           <source src="__VID_FULL__" type="video/mp4">
           Your browser can't play this video. <a href="https://www.instagram.com/__kaizenutd__" target="_blank" rel="noopener">Watch it on Instagram</a>.
         </video>
@@ -668,6 +618,30 @@ __STYLE__
         </div>
       </div>
     </figure>
+  </div>
+</section>
+
+<!-- ═══════════ MANIFESTO ═══════════ -->
+<section class="manifesto" aria-label="Club motto">
+  <div class="manifesto__track">
+    <div class="manifesto__row">
+      <span>BELIEVE <span class="manifesto__stroke">&amp; ACHIEVE</span></span>
+      <span class="manifesto__star" aria-hidden="true">✦</span>
+      <span>NEVER THE BEST</span>
+      <span class="manifesto__star" aria-hidden="true">✦</span>
+      <span class="manifesto__stroke">JUST BETTER</span>
+      <span>THAN YESTERDAY</span>
+      <span class="manifesto__star" aria-hidden="true">✦</span>
+    </div>
+    <div class="manifesto__row" aria-hidden="true">
+      <span>BELIEVE <span class="manifesto__stroke">&amp; ACHIEVE</span></span>
+      <span class="manifesto__star">✦</span>
+      <span>NEVER THE BEST</span>
+      <span class="manifesto__star">✦</span>
+      <span class="manifesto__stroke">JUST BETTER</span>
+      <span>THAN YESTERDAY</span>
+      <span class="manifesto__star">✦</span>
+    </div>
   </div>
 </section>
 
