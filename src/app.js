@@ -7,6 +7,10 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var body = document.body;
 
+  /* WhatsApp config — one place to change the number */
+  var WA_NUMBER = '918788676665';   // country code + number, digits only
+  var WA_TEXT = "Hi Kaizen United! I'd like to book a trial session.";
+
   /* ---------- 1. Boot ---------- */
   var boot = document.getElementById('boot');
   var bootline = document.getElementById('bootline');
@@ -36,10 +40,10 @@
   } else if (boot) {
     body.classList.add('is-locked');
     var lines = [
-      'Initialising <b>Kaizen protocol</b>…',
-      'Loading squad &amp; honours…',
-      'Calibrating small-sided drills…',
-      'Trophy cabinet: <b>online</b>.'
+      'Lacing up the <b>boots</b>…',
+      'Loading squad &amp; silverware…',
+      'Marking out the <b>pitch</b>…',
+      'Matchday: <b>ready</b>.'
     ];
     var i = 0;
     var li = window.setInterval(function () {
@@ -88,6 +92,8 @@
 
   var progress = document.getElementById('progress');
   var totop = document.getElementById('totop');
+  var floatWa = document.getElementById('floatWa');
+  var joinSection = document.getElementById('join');
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav__link'));
   var sections = navLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); });
   var ticking = false;
@@ -96,9 +102,18 @@
     var y = window.pageYOffset || document.documentElement.scrollTop;
     if (nav) nav.classList.toggle('stuck', y > 24);
     if (totop) totop.classList.toggle('show', y > 700);
+    if (floatWa) {
+      var joinVisible = false;
+      if (joinSection) {
+        var r = joinSection.getBoundingClientRect();
+        joinVisible = r.top < window.innerHeight && r.bottom > 80;
+      }
+      floatWa.classList.toggle('show', y > 500 && !joinVisible);
+    }
     if (progress) {
       var h = document.documentElement.scrollHeight - window.innerHeight;
       progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+      progress.style.opacity = y > 8 ? '1' : '0';
     }
     var current = -1;
     for (var k = 0; k < sections.length; k++) {
@@ -225,23 +240,193 @@
       if (firstBad) { firstBad.focus(); return; }
 
       var btn = document.getElementById('submitbtn');
-      if (btn) { btn.disabled = true; btn.innerHTML = 'Sending…'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = 'Opening WhatsApp…'; }
+
+      var name = (document.getElementById('pname') || {}).value || '';
+      var age = (document.getElementById('page') || {}).value || '';
+      var guardian = (document.getElementById('gname') || {}).value || '';
+      var phone = (document.getElementById('phone') || {}).value || '';
+      var prog = (document.getElementById('prog') || {}).value || '';
+      var pos = (document.getElementById('pos') || {}).value || '';
+      var msg = (document.getElementById('msg') || {}).value || '';
+
+      var lines = [
+        "Hi Kaizen United! I'd like to book a trial session.",
+        '',
+        'Player: ' + name.trim(),
+        'Age group: ' + age,
+        'Programme: ' + prog,
+        'WhatsApp: ' + phone.trim()
+      ];
+      if (guardian.trim()) lines.push('Parent/guardian: ' + guardian.trim());
+      if (pos) lines.push('Preferred position: ' + pos);
+      if (msg.trim()) lines.push('Notes: ' + msg.trim());
+      lines.push('', 'Sent via kufc.onrender.com');
+
+      var waUrl = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(lines.join('\n'));
+      window.open(waUrl, '_blank', 'noopener');
+
       window.setTimeout(function () {
         form.style.display = 'none';
         if (ok) ok.classList.add('on');
         var card = document.querySelector('.formcard');
         if (card) card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-      }, 650);
+      }, 450);
     });
   }
 
-  /* ---------- 9. Year ---------- */
+  /* ---------- 9. Hero ball: pointer parallax + scroll kick ---------- */
+  var heroBall = document.getElementById('heroBall');
+  var hero = document.getElementById('hero');
+  var heroRings = Array.prototype.slice.call(document.querySelectorAll('.hero__ring'));
+  if (heroBall && hero && !reduce) {
+    var targetX = 0, targetY = 0, curX = 0, curY = 0;
+    var scrollY = 0, rafId = null, heroH = 1;
+
+    function measureHero() { heroH = hero.offsetHeight || 1; }
+    measureHero();
+    window.addEventListener('resize', measureHero, { passive: true });
+
+    hero.addEventListener('pointermove', function (e) {
+      var r = hero.getBoundingClientRect();
+      targetX = ((e.clientX - r.left) / r.width - 0.5);
+      targetY = ((e.clientY - r.top) / r.height - 0.5);
+    });
+    hero.addEventListener('pointerleave', function () { targetX = 0; targetY = 0; });
+
+    window.addEventListener('scroll', function () {
+      scrollY = window.pageYOffset || document.documentElement.scrollTop;
+    }, { passive: true });
+
+    function tick() {
+      curX += (targetX - curX) * 0.06;
+      curY += (targetY - curY) * 0.06;
+      var p = Math.min(Math.max(scrollY / heroH, 0), 1.4);
+      var baseY = -44; // matches CSS desktop baseline
+      if (window.innerWidth <= 980) baseY = -20;
+      if (window.innerWidth <= 760) baseY = 0;
+      var moveX = curX * 28;
+      var moveY = baseY + (curY * 18) + (p * 160);
+      var rot = (curX * 10) + (p * 55);
+      var scale = 1 - Math.min(p, 1) * 0.06;
+      heroBall.style.transform = 'translate3d(' + moveX.toFixed(2) + 'px, calc(' + moveY.toFixed(2) + '% + ' + (p * 40).toFixed(1) + 'px), 0) rotate(' + rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
+      heroBall.style.opacity = String(1 - Math.min(p, 1) * 0.15);
+      for (var ri = 0; ri < heroRings.length; ri++) {
+        var depth = ri === 0 ? 10 : 18;
+        heroRings[ri].style.transform = 'translateY(-46%) translate(' + (-curX * depth).toFixed(1) + 'px,' + (-curY * depth).toFixed(1) + 'px)';
+      }
+      rafId = window.requestAnimationFrame(tick);
+    }
+    rafId = window.requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (rafId) { window.cancelAnimationFrame(rafId); rafId = null; }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    });
+  }
+
+  /* ---------- 10. Year ---------- */
   var yr = document.getElementById('yr');
   if (yr) yr.textContent = String(new Date().getFullYear());
 
-  /* ---------- 10. WhatsApp links — one place to change the number ---------- */
-  var WA_NUMBER = '918788676665';   // ← club's WhatsApp number, country code, digits only
-  var WA_TEXT = "Hi Kaizen United! I'd like to book a trial session.";
+  /* ---------- 11. Method scroll story ---------- */
+  var mPanels = Array.prototype.slice.call(document.querySelectorAll('[data-step-panel]'));
+  var mSteps = Array.prototype.slice.call(document.querySelectorAll('.mstep[data-step]'));
+  var mNum = document.getElementById('methodNum');
+  var mTitle = document.getElementById('methodTitle');
+  var mCopy = document.getElementById('methodCopy');
+  var mBar = document.getElementById('methodBar');
+  var mData = [
+    { num: '01 / 03', title: 'Technical mastery', copy: 'High-repetition sessions built for the speed of small-sided football: tight-space control, quick decisions under pressure, and the first touch that buys you a yard.' },
+    { num: '02 / 03', title: 'Holistic growth', copy: 'Discipline, teamwork and mental resilience, coached every session. Waterbreak challenges, losing well, celebrating your teammate — Believe & Achieve is the standard, not a slogan.' },
+    { num: '03 / 03', title: 'Proven progression', copy: 'From local PCMC pitches to league podiums. Age-group squads, honest feedback and real match minutes — our boys have won finals at U13 and open age in the same season.' }
+  ];
+
+  function setMethodStep(idx) {
+    idx = Math.max(0, Math.min(idx, mData.length - 1));
+    mPanels.forEach(function (p, i) { p.classList.toggle('is-active', i === idx); });
+    mSteps.forEach(function (s, i) {
+      var on = i === idx;
+      s.classList.toggle('is-active', on);
+      s.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (mNum) mNum.textContent = mData[idx].num;
+    if (mTitle) mTitle.textContent = mData[idx].title;
+    if (mCopy) mCopy.textContent = mData[idx].copy;
+    if (mBar) mBar.style.width = (((idx + 1) / mData.length) * 100) + '%';
+  }
+
+  if (mPanels.length && mSteps.length) {
+    mSteps.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-step'), 10) || 0;
+        setMethodStep(idx);
+        var panel = mPanels[idx];
+        if (panel) {
+          var top = panel.getBoundingClientRect().top + window.pageYOffset - 100;
+          window.scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' });
+        }
+      });
+    });
+
+    if ('IntersectionObserver' in window) {
+      var mObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            var idx = parseInt(entry.target.getAttribute('data-step-panel'), 10) || 0;
+            setMethodStep(idx);
+          }
+        });
+      }, { rootMargin: '-20% 0px -45% 0px', threshold: 0.05 });
+      mPanels.forEach(function (p) { mObserver.observe(p); });
+    }
+  }
+
+  /* ---------- 12. Lightbox ---------- */
+  var lightbox = document.getElementById('lightbox');
+  var lightboxImg = document.getElementById('lightboxImg');
+  var lightboxCap = document.getElementById('lightboxCap');
+  var lightboxClose = document.getElementById('lightboxClose');
+  var lastFocus = null;
+
+  function openLightbox(src, alt) {
+    if (!lightbox || !lightboxImg) return;
+    lastFocus = document.activeElement;
+    lightboxImg.src = src;
+    lightboxImg.alt = alt || '';
+    if (lightboxCap) lightboxCap.textContent = alt || '';
+    lightbox.classList.add('open');
+    lightbox.setAttribute('aria-hidden', 'false');
+    body.classList.add('is-locked');
+    if (lightboxClose) lightboxClose.focus();
+  }
+  function closeLightbox() {
+    if (!lightbox) return;
+    lightbox.classList.remove('open');
+    lightbox.setAttribute('aria-hidden', 'true');
+    body.classList.remove('is-locked');
+    if (lightboxImg) lightboxImg.src = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]')).forEach(function (el) {
+    el.addEventListener('click', function () {
+      openLightbox(el.getAttribute('data-lightbox'), el.getAttribute('data-lightbox-alt') || '');
+    });
+  });
+  if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
+  if (lightbox) {
+    lightbox.addEventListener('click', function (e) {
+      if (e.target === lightbox) closeLightbox();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && lightbox && lightbox.classList.contains('open')) closeLightbox();
+  });
+
+  /* ---------- 13. WhatsApp links ---------- */
   Array.prototype.slice.call(document.querySelectorAll('[data-wa]')).forEach(function (a) {
     a.setAttribute('href', 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(WA_TEXT));
     a.setAttribute('target', '_blank');

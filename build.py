@@ -30,6 +30,11 @@ FONT_CSS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400..900"
 IMAGES = {
     "CREST": "crest.png",
     "HERO": "hero-action.jpg",
+    "HERO_TALL": "hero-action-tall.jpg",
+    "ACTION_1": "action-1.jpg",
+    "ACTION_2": "action-2.jpg",
+    "ACTION_3": "action-3.jpg",
+    "ACTION_4": "action-4.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
     "TEAM_FUTURESIX": "team-futuresix.jpg",
@@ -85,11 +90,20 @@ def main() -> None:
     cache.mkdir(exist_ok=True)
 
     fonts = {}
-    for fam, url in latin_font_urls().items():
-        cf = cache / ("%s.woff2" % fam)
-        if not cf.exists():
-            cf.write_bytes(fetch(url))
-        fonts[fam] = data_uri(cf, "font/woff2")
+    cached = {p.stem: p for p in cache.glob("*.woff2")}
+    if "Archivo" in cached and "Inter" in cached:
+        # Offline-friendly: use cached font files when present.
+        for fam, cf in cached.items():
+            if fam in ("Archivo", "Inter"):
+                fonts[fam] = data_uri(cf, "font/woff2")
+    else:
+        for fam, url in latin_font_urls().items():
+            cf = cache / ("%s.woff2" % fam)
+            if not cf.exists():
+                cf.write_bytes(fetch(url))
+            fonts[fam] = data_uri(cf, "font/woff2")
+    if "Archivo" not in fonts or "Inter" not in fonts:
+        raise SystemExit("missing fonts: %s" % sorted(fonts.keys()))
 
     style = (SRC / "styles.css").read_text(encoding="utf-8")
     html = (SRC / "index.template.html").read_text(encoding="utf-8")
