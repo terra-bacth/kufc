@@ -30,11 +30,6 @@ FONT_CSS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400..900"
 IMAGES = {
     "CREST": "crest.png",
     "HERO": "hero-action.jpg",
-    "HERO_TALL": "hero-action-tall.jpg",
-    "ACTION_1": "action-1.jpg",
-    "ACTION_2": "action-2.jpg",
-    "ACTION_3": "action-3.jpg",
-    "ACTION_4": "action-4.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
     "TEAM_FUTURESIX": "team-futuresix.jpg",
@@ -54,13 +49,12 @@ IMAGES = {
     "COMMUNITY": "community.jpg",
 }
 
-# Extra images from assets/ig (small, used for variety).
+# Extra images from assets/ig (used for variety).
 IG_IMAGES = {
-    "NTB_0": "2026-08-09-never-the-best__0.jpg",
-    "NTB_1": "2026-08-09-never-the-best__1.jpg",
-    "NTB_2": "2026-08-09-never-the-best__2.jpg",
-    "NTB_4": "2026-08-09-never-the-best__4.jpg",
     "NTB_5": "2026-08-09-never-the-best__5.jpg",
+    "WAKAD_CELEB": "2025-04-14-wakad-premier-runnersup__1.jpg",
+    "WAKAD_SQUAD": "2025-04-14-wakad-premier-runnersup__0.jpg",
+    "SUNDAY_SQUAD": "2025-06-08-sunday-league-runnersup__0.jpg",
 }
 VIDEOS = {
     "VID_CLIP": ("kaizen-clip.mp4", "video/mp4"),
@@ -125,8 +119,7 @@ def main() -> None:
         p = IMG / name
         uri = data_uri(p, "image/png" if p.suffix == ".png" else "image/jpeg")
         total += p.stat().st_size
-        if token == "HERO":
-            style = style.replace("__IMG_HERO__", uri)     # hero fallback lives in CSS
+        style = style.replace("__IMG_%s__" % token, uri)
         html = html.replace("__IMG_%s__" % token, uri)
 
     ig_dir = ROOT / "assets" / "ig"
@@ -137,6 +130,7 @@ def main() -> None:
             continue
         uri = data_uri(p, "image/jpeg")
         total += p.stat().st_size
+        style = style.replace("__IMG_%s__" % token, uri)
         html = html.replace("__IMG_%s__" % token, uri)
 
     for token, (name, mime) in VIDEOS.items():

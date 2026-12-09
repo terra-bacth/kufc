@@ -341,7 +341,8 @@
       var rot = (curX * 8) + (p * 35);
       var scale = 1 - Math.min(p, 1) * 0.05;
       heroBall.style.transform = 'translate3d(' + moveX.toFixed(2) + 'px, calc(' + moveY.toFixed(2) + '% + ' + (p * 36).toFixed(1) + 'px), 0) rotate(' + rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
-      heroBall.style.opacity = String(1 - Math.min(p, 1) * 0.12);
+      var baseOpacity = window.innerWidth <= 760 ? 0.55 : (window.innerWidth <= 980 ? 0.62 : 0.82);
+      heroBall.style.opacity = String(baseOpacity * (1 - Math.min(p, 1) * 0.12));
       if (heroCrest) {
         heroCrest.style.transform = 'translate3d(' + (curX * -10).toFixed(1) + 'px,' + (curY * -10).toFixed(1) + 'px,0) rotateY(' + (curX * 14).toFixed(1) + 'deg) rotateX(' + (-curY * 14).toFixed(1) + 'deg)';
       }
