@@ -238,15 +238,73 @@
     }
   }
 
-  /* ---------- 7. Club film: only fetch when played ---------- */
+  /* ---------- 7. EPL highlight videos (Instagram @__kaizenutd__) ---------- */
   var clubFilm = document.getElementById('clubFilm');
-  if (clubFilm) {
-    clubFilm.addEventListener('play', function () {
-      clubFilm.querySelectorAll('source').forEach(function (s) {
-        if (!s.getAttribute('src')) s.setAttribute('src', s.getAttribute('data-src'));
-      });
-    }, { once: true });
+  var clubFilmSource = document.getElementById('clubFilmSource');
+  var clubFilmTitle = document.getElementById('clubFilmTitle');
+  var filmPrev = document.getElementById('filmPrev');
+  var filmNext = document.getElementById('filmNext');
+  var filmCount = document.getElementById('filmCount');
+
+  // EPL / Instagram highlight videos.
+  // To add the real EPL highlight clips from the KUFC Instagram handle:
+  //   1. Download the EPL highlight video files (mp4) from https://www.instagram.com/__kaizenutd__/
+  //   2. Place them in assets/video/ (e.g. epl-1.mp4, epl-2.mp4)
+  //   3. Add them to VIDEOS in build.py (e.g. key "VID_EPL_1" -> ("epl-1.mp4","video/mp4"))
+  //   4. Add entries below following the same pattern (src token + title)
+  // build.py replaces __VID_*__ tokens in both HTML and JS.
+  var filmPlaylist = [
+    /*__EPL_PLAYLIST__*/
+  ].filter(function (item) { return item && item.src && item.src.indexOf('__VID_') === -1; });
+
+  // Default when no EPL highlight files were embedded.
+  if (!filmPlaylist.length) {
+    var defaultSrc = (clubFilmSource && clubFilmSource.getAttribute('src')) || '';
+    if (defaultSrc && defaultSrc.indexOf('__VID_') === -1) {
+      filmPlaylist = [{ src: defaultSrc, title: 'EPL highlight' }];
+    }
   }
+
+  // Fallback: if build token wasn't replaced for some reason, keep the current source.
+  if (!filmPlaylist.length && clubFilmSource) {
+    var fallbackSrc = clubFilmSource.getAttribute('src') || '';
+    if (fallbackSrc) filmPlaylist = [{ src: fallbackSrc, title: 'EPL highlight' }];
+  }
+
+  var filmIndex = 0;
+
+  function updateFilmUI() {
+    if (filmCount) filmCount.textContent = (filmPlaylist.length ? (filmIndex + 1) : 0) + ' / ' + filmPlaylist.length;
+    var many = filmPlaylist.length > 1;
+    if (filmPrev) filmPrev.disabled = !many;
+    if (filmNext) filmNext.disabled = !many;
+  }
+
+  function setFilm(index, autoplay) {
+    if (!clubFilm || !filmPlaylist.length) return;
+    filmIndex = (index + filmPlaylist.length) % filmPlaylist.length;
+    var item = filmPlaylist[filmIndex];
+    var source = clubFilmSource || clubFilm.querySelector('source');
+    if (source) source.setAttribute('src', item.src);
+    clubFilm.load();
+    if (clubFilmTitle) clubFilmTitle.textContent = item.title;
+    updateFilmUI();
+    if (autoplay) {
+      var p = clubFilm.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+
+  if (filmPrev) filmPrev.addEventListener('click', function () { setFilm(filmIndex - 1, true); });
+  if (filmNext) filmNext.addEventListener('click', function () { setFilm(filmIndex + 1, true); });
+
+  if (clubFilm && filmPlaylist.length > 1) {
+    clubFilm.addEventListener('ended', function () {
+      setFilm(filmIndex + 1, true);
+    });
+  }
+
+  updateFilmUI();
 
   /* ---------- 8. Trial form ---------- */
   var form = document.getElementById('trialform');
@@ -341,8 +399,8 @@
       var rot = (curX * 8) + (p * 35);
       var scale = 1 - Math.min(p, 1) * 0.05;
       heroBall.style.transform = 'translate3d(' + moveX.toFixed(2) + 'px, calc(' + moveY.toFixed(2) + '% + ' + (p * 36).toFixed(1) + 'px), 0) rotate(' + rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
-      var baseOpacity = window.innerWidth <= 760 ? 0.55 : (window.innerWidth <= 980 ? 0.62 : 0.82);
-      heroBall.style.opacity = String(baseOpacity * (1 - Math.min(p, 1) * 0.12));
+      var baseOpacity = window.innerWidth <= 760 ? 0.22 : (window.innerWidth <= 980 ? 0.34 : 0.52);
+      heroBall.style.opacity = String(baseOpacity * (1 - Math.min(p, 1) * 0.18));
       if (heroCrest) {
         heroCrest.style.transform = 'translate3d(' + (curX * -10).toFixed(1) + 'px,' + (curY * -10).toFixed(1) + 'px,0) rotateY(' + (curX * 14).toFixed(1) + 'deg) rotateX(' + (-curY * 14).toFixed(1) + 'deg)';
       }
@@ -417,6 +475,60 @@
       }, { rootMargin: '-20% 0px -45% 0px', threshold: 0.05 });
       mPanels.forEach(function (p) { mObserver.observe(p); });
     }
+  }
+
+  /* ---------- 11b. Method photo auto-rotation ---------- */
+  var mRotators = Array.prototype.slice.call(document.querySelectorAll('.mvisual__media[data-rotator]'));
+  if (mRotators.length && !reduce) {
+    mRotators.forEach(function (media, mediaIndex) {
+      var slides = Array.prototype.slice.call(media.querySelectorAll('.mvisual__slide'));
+      var dots = Array.prototype.slice.call(media.querySelectorAll('.mvisual__dots span'));
+      if (slides.length < 2) return;
+      var idx = 0;
+      var timer = null;
+
+      function show(next) {
+        slides.forEach(function (s, i) { s.classList.toggle('is-active', i === next); });
+        dots.forEach(function (d, i) { d.classList.toggle('is-active', i === next); });
+        idx = next;
+      }
+
+      function start() {
+        if (timer) return;
+        timer = window.setInterval(function () {
+          show((idx + 1) % slides.length);
+        }, 2800 + (mediaIndex * 350));
+      }
+
+      function stop() {
+        if (timer) {
+          window.clearInterval(timer);
+          timer = null;
+        }
+      }
+
+      // Start when visible, pause when off-screen/hidden.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) start();
+            else stop();
+          });
+        }, { threshold: 0.2 }).observe(media);
+      } else {
+        start();
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stop();
+        else {
+          // only restart if in viewport
+          var r = media.getBoundingClientRect();
+          var inView = r.bottom > 0 && r.top < (window.innerHeight || document.documentElement.clientHeight);
+          if (inView) start();
+        }
+      });
+    });
   }
 
   /* ---------- 12. Manifesto scroll-velocity madness ---------- */

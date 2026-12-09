@@ -59,7 +59,33 @@ IG_IMAGES = {
 VIDEOS = {
     "VID_CLIP": ("kaizen-clip.mp4", "video/mp4"),
     "VID_FULL": ("club-film.mp4", "video/mp4"),
+    "VID_HIGHLIGHT_DECATHLON": ("2026-09-10-decathlon__vid0.mp4", "video/mp4"),
 }
+
+def discover_epl_videos():
+    """Auto-discover EPL highlight clips dropped into assets/video/ or assets/ig/.
+    Naming convention: epl-1.mp4, epl-2.mp4, epl-highlight.mp4, etc. (case-insensitive).
+    """
+    found = []
+    for folder in [ROOT / "assets" / "video", ROOT / "assets" / "ig"]:
+        if not folder.exists():
+            continue
+        for p in sorted(folder.glob("*")):
+            if p.suffix.lower() not in (".mp4", ".webm", ".mov"):
+                continue
+            name = p.name.lower()
+            if "epl" in name:
+                found.append(p)
+    # de-dupe by resolved path
+    seen = set()
+    uniq = []
+    for p in found:
+        rp = str(p.resolve())
+        if rp in seen:
+            continue
+        seen.add(rp)
+        uniq.append(p)
+    return uniq
 
 
 def fetch(url: str) -> bytes:
@@ -135,8 +161,45 @@ def main() -> None:
 
     for token, (name, mime) in VIDEOS.items():
         p = VID / name
+        if not p.exists():
+            p = ROOT / "assets" / "ig" / name
+        if not p.exists():
+            print("! missing video:", name)
+            continue
         total += p.stat().st_size
-        html = html.replace("__%s__" % token, data_uri(p, mime))
+        uri = data_uri(p, mime)
+        html = html.replace("__%s__" % token, uri)
+        script = script.replace("__%s__" % token, uri)
+
+    # EPL highlight videos (dropped into assets/video/ or assets/ig/).
+    epl_videos = discover_epl_videos()
+    epl_manifest = []
+    for i, p in enumerate(epl_videos, start=1):
+        mime = "video/mp4"
+        if p.suffix.lower() == ".webm":
+            mime = "video/webm"
+        elif p.suffix.lower() == ".mov":
+            mime = "video/quicktime"
+        total += p.stat().st_size
+        token = "VID_EPL_%d" % i
+        uri = data_uri(p, mime)
+        html = html.replace("__%s__" % token, uri)
+        script = script.replace("__%s__" % token, uri)
+        epl_manifest.append({"token": token, "name": p.name, "uri": uri})
+    if epl_videos:
+        entries = []
+        for i, item in enumerate(epl_manifest, start=1):
+            label = "EPL highlight %d" % i if len(epl_manifest) > 1 else "EPL highlight"
+            # Use the actual data URI directly so this works even though the
+            # token-replacement pass above already ran.
+            entries.append("{ src: %r, title: %r }," % (item["uri"], label))
+        js_entries = "\n    ".join(entries)
+        script = script.replace("/*__EPL_PLAYLIST__*/", js_entries)
+        print("EPL highlight videos embedded:", [p.name for p in epl_videos])
+    else:
+        # No EPL files found: keep the default single-video fallback in JS.
+        script = script.replace("/*__EPL_PLAYLIST__*/", "")
+        print("EPL highlight videos: none found (drop epl-*.mp4 into assets/video/ to embed)")
 
     html = html.replace("__STYLE__", style).replace("__SCRIPT__", script)
     html = html.replace("__SITE_URL__", SITE_URL)

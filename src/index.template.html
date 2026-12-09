@@ -287,12 +287,15 @@ __STYLE__
         </div>
       </div>
 
-      <div class="method__visuals">
+      <div class="method__visuals" id="methodVisuals">
         <article class="mvisual is-active" id="mPanel0" data-step-panel="0">
-          <div class="mvisual__media">
-            <img src="__IMG_WAKAD_CELEB__" alt="Kaizen United players celebrating together after a match" loading="lazy" decoding="async">
+          <div class="mvisual__media" data-rotator>
+            <div class="mvisual__slide is-active"><img src="__IMG_WAKAD_CELEB__" alt="Kaizen United players celebrating together after a match" loading="eager" decoding="async" fetchpriority="high"></div>
+            <div class="mvisual__slide"><img src="__IMG_TEAM_GD__" alt="Kaizen United squad in a match huddle" loading="lazy" decoding="async"></div>
+            <div class="mvisual__slide"><img src="__IMG_WAKAD_SQUAD__" alt="Kaizen United squad lined up at a tournament" loading="lazy" decoding="async"></div>
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>01</span> The training</div>
+            <div class="mvisual__dots" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
           </div>
           <div class="mvisual__body">
             <h3>Technical mastery</h3>
@@ -301,10 +304,13 @@ __STYLE__
         </article>
 
         <article class="mvisual" id="mPanel1" data-step-panel="1">
-          <div class="mvisual__media">
-            <img src="__IMG_COMMUNITY__" alt="Kaizen United kids celebrating as a team" loading="lazy" decoding="async">
+          <div class="mvisual__media" data-rotator>
+            <div class="mvisual__slide is-active"><img src="__IMG_COMMUNITY__" alt="Kaizen United kids celebrating as a team" loading="lazy" decoding="async"></div>
+            <div class="mvisual__slide"><img src="__IMG_NTB_5__" alt="Kaizen United players and community together" loading="lazy" decoding="async"></div>
+            <div class="mvisual__slide"><img src="__IMG_SUNDAY_SQUAD__" alt="Kaizen United Sunday league squad together" loading="lazy" decoding="async"></div>
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>02</span> The mindset</div>
+            <div class="mvisual__dots" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
           </div>
           <div class="mvisual__body">
             <h3>Holistic growth</h3>
@@ -313,10 +319,13 @@ __STYLE__
         </article>
 
         <article class="mvisual" id="mPanel2" data-step-panel="2">
-          <div class="mvisual__media">
-            <img src="__IMG_TEAM_ELITE5S__" alt="Kaizen United squad together after a tournament win" loading="lazy" decoding="async">
+          <div class="mvisual__media" data-rotator>
+            <div class="mvisual__slide is-active"><img src="__IMG_TEAM_ELITE5S__" alt="Kaizen United squad together after a tournament win" loading="lazy" decoding="async"></div>
+            <div class="mvisual__slide"><img src="__IMG_TEAM_CRUSADERS__" alt="Kaizen United Crusaders champions with the trophy" loading="lazy" decoding="async"></div>
+            <div class="mvisual__slide"><img src="__IMG_TEAM_FUTURESIX__" alt="Kaizen United Future Six U13 champions" loading="lazy" decoding="async"></div>
             <div class="mvisual__overlay"></div>
             <div class="mvisual__tag"><span>03</span> The pathway</div>
+            <div class="mvisual__dots" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
           </div>
           <div class="mvisual__body">
             <h3>Proven progression</h3>
@@ -601,20 +610,29 @@ __STYLE__
     </div>
 
     <figure style="margin:0" data-reveal="scale">
-      <div class="film">
-        <video class="film__poster" id="clubFilm" controls playsinline preload="none" poster="__IMG_NTB_5__">
-          <source src="__VID_FULL__" type="video/mp4">
+      <div class="film" id="highlightFilm">
+        <video class="film__poster" id="clubFilm" controls playsinline preload="none" poster="__IMG_TEAM_GD__">
+          <source id="clubFilmSource" src="__VID_HIGHLIGHT_DECATHLON__" type="video/mp4">
           Your browser can't play this video. <a href="https://www.instagram.com/__kaizenutd__" target="_blank" rel="noopener">Watch it on Instagram</a>.
         </video>
         <div class="film__bar">
           <div>
-            <div class="film__k">From the training ground</div>
-            <div class="film__t">Waterbreak challenge</div>
+            <div class="film__k">From Instagram · @__kaizenutd__</div>
+            <div class="film__t" id="clubFilmTitle">EPL highlights</div>
           </div>
-          <a class="film__link" href="https://www.instagram.com/__kaizenutd__" target="_blank" rel="noopener">
-            More on Instagram
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
-          </a>
+          <div class="film__controls">
+            <button class="film__switch" id="filmPrev" type="button" aria-label="Previous highlight">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <span class="film__count" id="filmCount" aria-live="polite">1 / 1</span>
+            <button class="film__switch" id="filmNext" type="button" aria-label="Next highlight">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+            <a class="film__link" href="https://www.instagram.com/__kaizenutd__" target="_blank" rel="noopener">
+              See on Instagram
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+            </a>
+          </div>
         </div>
       </div>
     </figure>
