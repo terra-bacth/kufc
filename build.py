@@ -20,6 +20,7 @@ SRC = ROOT / "src"
 IMG = ROOT / "assets" / "img"
 VID = ROOT / "assets" / "video"
 OUT = ROOT / "site"
+SITE_URL = "https://kufc.onrender.com/"   # ← public URL, used for canonical + link previews
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/122.0 Safari/537.36")
@@ -111,6 +112,14 @@ def main() -> None:
         html = html.replace("__%s__" % token, data_uri(p, mime))
 
     html = html.replace("__STYLE__", style).replace("__SCRIPT__", script)
+    html = html.replace("__SITE_URL__", SITE_URL)
+
+    # small files that must sit next to index.html (social card, icons)
+    for name in ("og-cover.jpg", "favicon.ico", "apple-touch-icon.png"):
+        src = ROOT / "assets" / name
+        if src.exists():
+            import shutil
+            shutil.copy2(src, OUT / name)
 
     leftover = set(re.findall(r"__[A-Z_]+__", html))
     if leftover:

@@ -21,7 +21,7 @@ ROOT = pathlib.Path(__file__).parent
 SRC = ROOT / "src"
 IMG = ROOT / "assets" / "img"
 VID = ROOT / "assets" / "video"
-REPO = ROOT / "repo"
+REPO = ROOT / "dist"
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/122.0 Safari/537.36")
@@ -100,7 +100,7 @@ def strip_inlined(html: str) -> str:
     return html
 
 
-SITE_URL = "https://USERNAME.github.io/kaizen-united-fc/"   # ← change after deploying
+SITE_URL = "https://kufc.onrender.com/"   # ← change if you name the Render service differently
 
 
 def brand_files() -> None:
@@ -198,6 +198,7 @@ def main() -> None:
     for token, name in VIDEOS.items():
         html = html.replace("__%s__" % token, "assets/video/%s" % name)
     html = strip_inlined(html)
+    html = html.replace("__SITE_URL__", SITE_URL)
     html = re.sub(r"<style>\s*__STYLE__\s*</style>",
                   '<link rel="stylesheet" href="assets/css/styles.css">', html)
     html = html.replace("<script>\n__SCRIPT__\n</script>", '<script src="assets/js/app.js" defer></script>')
@@ -208,28 +209,28 @@ def main() -> None:
     (REPO / "index.html").write_text(html, encoding="utf-8")
 
     # ---- single-file version (unchanged pipeline) ----
+    if not (ROOT / "kaizen-united-fc.html").exists():
+        import subprocess
+        subprocess.run(["python3", str(ROOT / "build.py")], check=True)
     single = (ROOT / "kaizen-united-fc.html").read_text(encoding="utf-8")
     (REPO / "kaizen-united-fc.html").write_text(single, encoding="utf-8")
 
     # ---- fonts licence ----
     lic = REPO / "assets" / "fonts"
-    (lic / "OFL-Archivo.txt").write_text(pathlib.Path("/tmp/OFL-Archivo.txt").read_text(), encoding="utf-8")
-    (lic / "OFL-Inter.txt").write_text(pathlib.Path("/tmp/OFL-Inter.txt").read_text(), encoding="utf-8")
+    for fam, url in (
+        ("OFL-Archivo.txt", "https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/OFL.txt"),
+        ("OFL-Inter.txt", "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt"),
+    ):
+        dest = lic / fam
+        if not dest.exists():
+            try:
+                dest.write_bytes(fetch(url))
+            except Exception:
+                dest.write_text("Archivo / Inter are licensed under the SIL Open Font License 1.1 "
+                                "(https://openfontlicense.org).", encoding="utf-8")
 
-    # ---- head extras + brand files ----
+    # ---- brand files (favicon, icons, cover, robots, sitemap, licence) ----
     brand_files()
-    head_extra = (
-        '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
-        '<meta property="og:image" content="assets/img/og-cover.jpg">\n'
-        '<meta property="og:image:width" content="1200">\n'
-        '<meta property="og:image:height" content="630">\n'
-        '<meta name="twitter:image" content="assets/img/og-cover.jpg">\n'
-        '<meta name="robots" content="index,follow">\n'
-    )
-    html = html.replace('<link rel="icon"', head_extra + '<link rel="icon"')
-    html = html.replace('href="assets/img/crest.png">\n<link rel="preload"',
-                        'href="assets/img/crest.png">\n<link rel="preload"')
-    (REPO / "index.html").write_text(html, encoding="utf-8")
 
     # ---- extras ----
     (REPO / ".nojekyll").write_text("", encoding="utf-8")   # disable Jekyll on Pages

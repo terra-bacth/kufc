@@ -163,3 +163,33 @@ Live at `https://USERNAME.github.io/kaizen-united-fc/` in about a minute.
 `index.html` (34 KB, media loaded separately) · `assets/` (images, 2 clips, fonts, CSS, JS) · `kaizen-united-fc.html` (single-file version for sharing) · `favicon.ico` · `apple-touch-icon.png` · `assets/img/og-cover.jpg` (the share card) · `robots.txt` · `sitemap.xml` · `.nojekyll` · `LICENSE` (code MIT, club media reserved) · `README.md` (deploy + editing guide).
 
 Verified before packaging: CSS, JS, both fonts and every image load with **no console errors and no 404s**; only the latin font subsets are fetched on a normal visit.
+
+---
+
+## 8. Deploying on Render
+
+`deploy/` holds everything needed to ship to Render as a free static site:
+
+| File | Purpose |
+|---|---|
+| `deploy/site/index.html` | The rebuilt site (**with `918788676665` baked in** — your repo's copy still has the placeholder). |
+| `deploy/site/og-cover.jpg`, `favicon.ico`, `apple-touch-icon.png` | Share card and icons. |
+| `deploy/render.yaml` | Blueprint: static site, publish dir `./site`, cache + security headers. |
+| `deploy/SETUP-RENDER.md` | Step-by-step deploy notes, custom domain, post-launch checklist. |
+
+**Commit these into your repo** (`terra-bacth/kufc`):
+
+```bash
+cp -r deploy/site/* site/
+cp deploy/render.yaml .
+git add site render.yaml src/app.js
+git commit -m "Deploy to Render: blueprint, rebuilt site with club WhatsApp number"
+git push
+```
+
+Then: Render Dashboard → **New → Blueprint** → connect `terra-bacth/kufc` → **Apply**.
+Live at `https://kufc.onrender.com`. Manual alternative: New → Static Site, empty build command,
+publish directory `site`.
+
+Keep `SITE_URL` (in `build.py` and `publish.py`) in sync if you rename the service — it drives the
+canonical link and the WhatsApp/Instagram link previews.
