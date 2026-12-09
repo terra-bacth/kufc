@@ -240,7 +240,7 @@
   if (yr) yr.textContent = String(new Date().getFullYear());
 
   /* ---------- 10. WhatsApp links — one place to change the number ---------- */
-  var WA_NUMBER = '919999999999';   // ← club's WhatsApp number, country code, digits only
+  var WA_NUMBER = '918788676665';   // ← club's WhatsApp number, country code, digits only
   var WA_TEXT = "Hi Kaizen United! I'd like to book a trial session.";
   Array.prototype.slice.call(document.querySelectorAll('[data-wa]')).forEach(function (a) {
     a.setAttribute('href', 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(WA_TEXT));
