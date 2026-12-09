@@ -153,11 +153,28 @@ GALLERY = {
     "poster-sunday": "2025-06-08-sunday-league-runnersup__0.jpg",
     "poster-wakad": "2025-04-14-wakad-premier-runnersup__0.jpg",
 }
+# Every card in the poster strip is laid out at 4:5. The award posters are
+# already 4:5 (1080x1350), but two of them are square 1080x1080 — those used to
+# be squashed to 4:5, which distorted the players. Trim the dead margins off the
+# left and right instead, so the strip stays on one grid without stretching.
+POSTER_RATIO = 4 / 5
+
 for name, src in GALLERY.items():
     p = IG / src
     if not p.exists():
         continue
-    save(Image.open(p), name, 330, 44)
+    im = Image.open(p).convert("RGB")
+    w, h = im.size
+    if abs(w / h - POSTER_RATIO) > 0.02:
+        if w / h > POSTER_RATIO:                 # too wide -> centre-crop sideways
+            tw = int(round(h * POSTER_RATIO))
+            x = (w - tw) // 2
+            im = im.crop((x, 0, x + tw, h))
+        else:                                     # too tall -> centre-crop top/bottom
+            th = int(round(w / POSTER_RATIO))
+            y = (h - th) // 2
+            im = im.crop((0, y, w, y + th))
+    save(im, name, 330, 44)
 
 # community still from the club film --------------------------------------
 FF = subprocess.run([sys.executable, "-c", "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())"],
