@@ -97,9 +97,42 @@ Checklist: tap through **Admin → Players**, **Finance → Ledger**, **Matches*
 | Coaches | `/app/` → **Coach** → pick their name |
 | Parents | `/app/` → **Parent** → pick their child |
 
-> **Important:** every phone has its OWN copy of the data (it's stored locally, not in a cloud).
-> Two phones will not sync automatically. For the whole club seeing the same live roster,
-> the future step is a tiny free backend (Supabase/Firebase free tier) — ask and I'll wire it.
+## Live sync (Firestore) — ONCE per club, ~5 minutes
+
+The app syncs all data live across every device through a single Firestore document
+(`club/live`). It's already wired in code (`js/firebase-init.js` + `js/app.js`).
+You must do this in the Firebase console for `kufc-manager` (console.firebase.google.com):
+
+1. **Authentication → Sign-in method → Anonymous → Enable → Save.**
+   (The app silently signs every device in anonymously — no passwords to manage.)
+2. **Firestore Database → Rules** → replace EVERYTHING with:
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /club/{doc} { allow read, write: if request.auth != null; }
+       match /{document=**} { allow read, write: if false; }
+     }
+   }
+   ```
+   → **Publish.** (This deletes your open "test mode". Do NOT skip — until you
+   publish, the whole internet can read and overwrite your club's data.)
+3. **Google Cloud console → APIs & Services → Credentials** → open the browser key
+   auto-created by Firebase → **Application restrictions = HTTP referrers** → add
+   `https://kufc.onrender.com/app/*` and `http://localhost:*/*` → Save.
+   (Optional but recommended: it stops anyone using your API key from another website.)
+4. Open `/app/` on two devices side by side. Add a fee on one — the other updates within a second.
+
+How it behaves: localStorage stays as an offline cache (works at the ground with no
+signal), and every save is pushed to the cloud 700 ms later; other devices receive it
+in under a second. Reset demo / any edit syncs everywhere. Data size ceiling is the
+Firestore 1 MB document — plenty for years of club data (we stop pushing at 900 KB and
+warn you well before that).
+
+> **Privacy note:** anonymous sign-in means anyone with the link can read and edit
+> the data — treat the URL like a shared clubhouse key, not a secret journal. For
+> per-parent privacy (each family sees only their child), ask me to add Firebase
+> email-magic-link sign-in with per-role rules. It's free too, just more moving parts.
 
 ---
 

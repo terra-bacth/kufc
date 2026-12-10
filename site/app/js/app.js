@@ -25,25 +25,117 @@ const coachById = (db, id) => db.coaches.find(c => c.id === id);
 const waLink = (phone, text) => `https://wa.me/91${String(phone).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(text)}`;
 const openWa = (phone, text) => window.open(waLink(phone, text), '_blank', 'noopener');
 
-/* ════════ STORE ════════ */
+/* ════════ STORE — local cache + live cloud sync (Firestore) ════════
+   Data lives in localStorage for instant paint & offline, and in the
+   Firestore document `club/live` for every device in the club.
+   Last write wins; echoes of our own writes are ignored via `cloudJson`. */
 const DB_KEY = 'kufc.db.v1';
 const SESSION_KEY = 'kufc.session.v1';
+const CLOUD_DOC = ['club', 'live'];
 
-function loadDB() {
+function localCache() {
   try {
     const raw = localStorage.getItem(DB_KEY);
-    if (raw) { const db = JSON.parse(raw); if (db && db.version === KUFC_SEED_VERSION) return db; }
-  } catch (e) { console.warn('DB parse failed, reseeding', e); }
-  const fresh = buildSeed();
-  saveDB(fresh);
-  return fresh;
+    if (raw) { const d = JSON.parse(raw); if (d && d.version === KUFC_SEED_VERSION) return d; }
+  } catch (e) { console.warn('local cache unreadable, reseeding', e); }
+  return null;
 }
-function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
-function resetDemo() { localStorage.removeItem(DB_KEY); db = loadDB(); renderAll(); toast('Demo data restored ↺'); }
+function loadDB() {
+  const cached = localCache();
+  if (cached) return cached;
+  const fresh = buildSeed();
+  try { localStorage.setItem(DB_KEY, JSON.stringify(fresh)); } catch (e) {}
+  return fresh;   // note: never pushed to the cloud from here — an empty device must not overwrite a populated club
+}
 
-let db = null;               // hydrated on boot
+let db = null;               // hydrated at boot
 let session = null;          // { role: 'admin'|'coach'|'parent', coachId?, childId? }
+let cloudStarted = false, cloudReady = false, cloudUnsub = null, cloudPushTimer = null;
+let cloudJson = '';          // last JSON pushed/applied — lets us ignore our own echo
+let renderQueued = null;
+
 const save = () => saveDB(db);
+
+function saveDB(d) {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) { console.warn('localStorage full?', e); }
+  scheduleCloudPush();
+}
+function scheduleCloudPush() {
+  if (!cloudReady) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(pushToCloud, 700);   // debounce bursts (e.g. import / multi-field save)
+}
+async function pushToCloud() {
+  if (!cloudReady || !window.KUFC_CLOUD) return;
+  let json = null;
+  try { json = JSON.stringify(db); } catch (e) { console.warn('serialize failed', e); return; }
+  if (json.length > 900000) {
+    console.warn('DB too large for a single document (%d KB) — staying local', Math.round(json.length / 1024));
+    toast('⚠️ Data is getting large — export CSV and ask to move to per-collection sync');
+    return;
+  }
+  try {
+    const { fs, firestore } = window.KUFC_CLOUD;
+    await fs.setDoc(fs.doc(firestore, ...CLOUD_DOC), { json, updatedAt: fs.serverTimestamp() });
+    cloudJson = json;
+  } catch (e) { console.warn('cloud push failed', e); }
+}
+function queueRender() {
+  if (!session) return;   // nobody logged in yet — db is already updated in memory; enterApp() renders on login
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) {
+    // someone is typing — don't yank the DOM under their fingers
+    if (!renderQueued) renderQueued = setTimeout(() => { renderQueued = null; renderAll(); }, 1600);
+    return;
+  }
+  renderAll();
+}
+function startCloudSync() {
+  if (cloudStarted || !window.KUFC_CLOUD) return;   // retry happens on 'kufc:cloud-ready'
+  cloudStarted = true;
+  const { fs, firestore } = window.KUFC_CLOUD;
+  const ref = fs.doc(firestore, ...CLOUD_DOC);
+  cloudReady = true;
+  // first person to open an empty cloud becomes the seeder
+  fs.getDoc(ref).then(snap => {
+    if (!snap.exists() && db) {
+      const json = JSON.stringify(db);
+      cloudJson = json;
+      fs.setDoc(ref, { json, updatedAt: fs.serverTimestamp() })
+        .then(() => toast('☁️ Demo data uploaded — live sync is on'))
+        .catch(err => console.warn('cloud seed failed', err));
+    }
+  }).catch(err => console.warn('cloud read failed', err));
+  // realtime: any change on any device lands here in < 1 s
+  cloudUnsub = fs.onSnapshot(ref, snap => {
+    if (!snap.exists()) return;
+    const data = snap.data();
+    if (!data || typeof data.json !== 'string') return;
+    if (data.json === cloudJson) return;                      // our own write echoing back
+    let parsed = null;
+    try { parsed = JSON.parse(data.json); } catch (e) { console.warn('bad cloud payload', e); return; }
+    if (!parsed || parsed.version !== KUFC_SEED_VERSION) { console.warn('cloud payload version mismatch — ignored'); return; }
+    cloudJson = data.json;
+    db = parsed;
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+    queueRender();
+    toast('☁️ Synced from the cloud');
+  }, err => {
+    console.warn('cloud sync error', err);
+    cloudReady = false;
+    toast('Cloud connection lost — working offline');
+  });
+}
+window.addEventListener('kufc:cloud-ready', startCloudSync);
+window.addEventListener('kufc:cloud-unavailable', () => toast('⚠️ Offline mode — data stays on this device'));
+
+function resetDemo() {
+  db = buildSeed();
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+  scheduleCloudPush();
+  renderAll();
+  toast('Demo restored — syncing to every device ↺');
+}
 
 const myBatches = () => {
   if (!session) return [];

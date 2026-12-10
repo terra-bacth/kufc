@@ -214,6 +214,7 @@ Built from the full club-manager spec (admin / coach / parent), with your real c
 - **Materials** — tagged drill library with video/PDF links, assign to batches
 - **Assessments** — beep test / 30m sprint trends, skill radar, printable **report cards for parents**
 - **Communication Hub** — WhatsApp broadcast (per-recipient pre-filled links), fee/match/emergency templates, announcement log
+- **Live sync (Firestore)** — all data syncs across devices in under a second via one Firestore document (`club/live`); localStorage stays as the offline cache. Setup: anonymous auth + rules — see DEPLOYMENT.md
 - **Parent portal** — child's dashboard, attendance history, fees & receipts, fixtures, leave application, report card
 - **Coach portal** — their batches, players, attendance, matches, materials, assessments only
 

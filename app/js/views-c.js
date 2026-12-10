@@ -300,7 +300,7 @@ const actions = {
   'announce-copy-send': () => { navigator.clipboard.writeText(window.__lastAnnouncement || 'Kaizen United FC announcement').then(() => toast('Copied.')); },
 
   /* misc */
-  'resetDemoBtn': () => openModal('Reset demo data?', '<p>Everything you changed (players, fees, attendance, inventory…) will be wiped and the original demo restored.</p>', '<button class="btn ghost" data-close-modal>Keep my changes</button><button class="btn danger" data-action="confirm-reset">Reset everything</button>'),
+  'resetDemoBtn': () => openModal('Reset demo data?', '<p>Everything you changed will be wiped and the original demo restored — <strong>on this device and in the shared cloud</strong>, so every device sees the demo again.</p>', '<button class="btn ghost" data-close-modal>Keep my changes</button><button class="btn danger" data-action="confirm-reset">Reset everything</button>'),
   'confirm-reset': () => { resetDemo(); closeModal(); },
   'logoutBtn': () => logout(),
   'coachLoginBtn': () => openModal('Sign in as coach (demo)', `
@@ -353,6 +353,7 @@ function printProfitAndLoss() {
 function boot() {
   db = loadDB();
   session = loadSession();
+  startCloudSync();   // no-op until firebase-init.js signs in; the 'kufc:cloud-ready' event starts it then
 
   // one global click delegate for everything with data-action / data-nav / data-close-modal
   document.addEventListener('click', (e) => {
