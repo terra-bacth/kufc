@@ -120,13 +120,18 @@ collection that maps email → role. Anonymous access does not work.
          return member() &&
                 get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role == 'admin';
        }
-       match /club/{doc} {
-         allow read, write: if member();
-       }
+       match /club/{doc} { allow read, write: if member(); }
        match /members/{email} {
          allow get: if member() && (admin() || request.auth.token.email == email);
          allow list: if admin();
          allow create, update, delete: if admin();
+       }
+       match /requests/{email} {
+         // anyone freshly signed up may ask to join; only you can see or grant
+         allow create: if request.auth != null
+           && request.auth.token.email == email
+           && !exists(/databases/$(database)/documents/members/$(email));
+         allow read, write: if admin();
        }
      }
    }
@@ -138,11 +143,20 @@ collection that maps email → role. Anonymous access does not work.
    - Authentication → Users → **Add user** → your email (lowercase) + a password → Add user.
    - Firestore → **Start collection** → name `members` → **Document ID = exactly that email** → field `role` (type string) = `admin` → Save.
 5. Open `/app/` → sign in with that email/password. You land in the admin portal with a **☁️ live sync** chip.
-6. **Add everyone else from inside the app:** nav → **🔑 Access** → *Add / update member* → email + role
-   (coach → pick the coach profile; parent → pick their child) → *🎲 Generate* a temporary password → **Create member** → send the credentials on WhatsApp.
-   Revoking = tap **Revoke** — access dies instantly everywhere (rules check the member doc on every read/write).
+6. **Two ways to add people — both built in:**
+   - **Self-service (best for parents):** anyone opens `/app/` → **"New here? Request access"** → fills name, email,
+     their own password, who they are ("Parent of Vihaan — U13 Future Six"). You see them under
+     **🔑 Access → 🙋 Requests to join** → pick Parent/Coach, link the child (or coach profile) → **✅ Approve**.
+     They sign in and land directly in their portal. **🗑 declines.**
+     (Requires the `requests` rules above — without them, requests fail with "permission denied".)
+   - **Direct add (best for you/coaches):** **🔑 Access → Add / update member** → email + role + 🎲 generated
+     temporary password → **Create member** (creates their login + access in one click) → send credentials on WhatsApp.
+   - Revoking = tap **Revoke** — access dies instantly everywhere (rules check the member doc on every read/write).
 
-**How it behaves:** localStorage is the offline cache (works with no signal at the ground); every save pushes to the cloud 700 ms later; other devices receive changes in under a second. "Offline demo" on the sign-in screen runs a clearly labelled this-device-only demo without touching club data.
+**How sign-in & roles work:** sign-in never asks for a role — the `members/{email}` doc you approve decides it.
+Parent → sees only their child's world. Coach → their batches, matches, assessments. Admin → everything incl. 🔑 Access.
+The first time each person signs in on a phone, the PWA prompt appears — installed app works offline too.
+**How sync behaves:** localStorage is the offline cache (works with no signal at the ground); every save pushes to the cloud 700 ms later; other devices receive changes in under a second. "Offline demo" on the sign-in screen runs a clearly labelled this-device-only demo without touching club data.
 
 > **Data path & limits:** whole club DB = one Firestore document (`club/live`) — last write wins, ~1 MB ceiling (we warn you at 900 KB; move to per-collection sync if you ever get there). Firebase Spark plan free tier: 50k reads / 20k writes per day — hundreds of times your needs.
 > **Privacy:** only allow-listed members can read or write. Parents see the portal inside the app, but role-based field hiding is still client-side — a determined member could read raw data via the SDK. For strict per-family isolation, the next step is per-collection data + rules — ask if you want it.

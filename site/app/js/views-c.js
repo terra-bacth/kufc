@@ -428,6 +428,9 @@ function boot() {
 
   // real authentication — email + password + members collection
   $('#authForm').addEventListener('submit', onAuthSubmit);
+  $('#requestForm').addEventListener('submit', onRequestSubmit);
+  $('#showRequestBtn').addEventListener('click', () => { $('#signinPanel').hidden = true; $('#requestPanel').hidden = false; $('#authError').hidden = true; });
+  $('#showSigninBtn').addEventListener('click', () => { $('#requestPanel').hidden = true; $('#signinPanel').hidden = false; $('#authError').hidden = true; });
   $('#forgotPasswordBtn').addEventListener('click', onForgotPassword);
   $('#offlineDemoBtn').addEventListener('click', () => {
     session = { role: 'admin', email: 'offline-demo', offline: true };
@@ -505,6 +508,44 @@ async function onAuthSubmit(e) {
     btn.disabled = false; btn.textContent = 'Sign in →';
   }
 }
+async function onRequestSubmit(e) {
+  e.preventDefault();
+  const form = e.target;
+  const name = (form.querySelector('[name=name]').value || '').trim();
+  const email = (form.querySelector('[name=email]').value || '').trim().toLowerCase();
+  const password = form.querySelector('[name=password]').value || '';
+  const role = form.querySelector('[name=role]').value;
+  const details = (form.querySelector('[name=details]').value || '').trim();
+  const btn = $('#requestSubmitBtn');
+  const cloud = window.KUFC_CLOUD;
+  if (!cloud) { showAuth('Could not reach the club cloud — check your internet and reload.'); return; }
+  if (!name || !email.includes('@') || password.length < 6 || !details) { showAuth('Please fill in every field (password 6+ characters).'); return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    // 1) create their login (they are now signed in as the new user)
+    await cloud.authFns.createUserWithEmailAndPassword(cloud.auth, email, password);
+    // 2) file the join request for the admin — rules allow create only for own email
+    await cloud.fs.setDoc(cloud.fs.doc(cloud.firestore, 'requests', email), {
+      name, email, role, details, createdAt: new Date().toISOString(),
+    });
+    // 3) sign back out so the member-check doesn't bounce them into an error screen
+    pendingAuthNotice = 'Request sent to the club admin — once approved, sign in here and your portal opens. 🙏';
+    await cloud.authFns.signOut(cloud.auth);
+    form.reset();
+    $('#requestPanel').hidden = true; $('#signinPanel').hidden = false;
+  } catch (err) {
+    const code = err && err.code || '';
+    if (code.includes('email-already-in-use')) {
+      showAuth('That email already has an account — sign in instead, or ask the admin to approve you.');
+    } else {
+      console.warn('request failed', err);
+      showAuth('Could not send the request (' + (code || 'unknown') + '). Check your connection and try again.');
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send request to the club →';
+  }
+}
+
 async function onForgotPassword() {
   const email = ($('#authForm [name=email]').value || '').trim().toLowerCase();
   if (!email) { showAuth('Type your email first, then tap “Forgot password”.'); return; }
@@ -527,7 +568,8 @@ function initAuth() {
     try {
       const snap = await fs.getDoc(fs.doc(firestore, 'members', email));
       if (!snap.exists()) {
-        pendingAuthNotice = 'Your account is not authorised for the club app yet. Ask your admin to add you in Access.';
+        // keep any specific notice already queued (e.g. "Request sent …" from the join form)
+        pendingAuthNotice = pendingAuthNotice || 'Your account is not authorised for the club app yet. Ask your admin to add you in Access.';
         await authFns.signOut(auth);   // triggers the !user branch, which shows pendingAuthNotice
         return;
       }

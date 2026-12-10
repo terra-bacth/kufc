@@ -14,8 +14,58 @@ function genTempPassword() {
   return words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(1000 + Math.random() * 9000);
 }
 
+async function renderRequests() {
+  const listEl = $('#requestsList');
+  const countEl = $('#requestsCount');
+  if (session.offline || !window.KUFC_CLOUD) {
+    listEl.innerHTML = '<p class="muted">Requests need the cloud connection.</p>';
+    countEl.textContent = '—';
+    return;
+  }
+  try {
+    const { fs, firestore } = window.KUFC_CLOUD;
+    const snap = await fs.getDocs(fs.collection(firestore, 'requests'));
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    countEl.textContent = String(rows.length);
+    if (!rows.length) {
+      listEl.innerHTML = '<p class="muted">No pending requests. Parents &amp; coaches who tap “New here? Request access” on the sign-in page appear here.</p>';
+      return;
+    }
+    const childOpts = db.players.filter(p => p.parent !== 'Self-managed').map(p => `<option value="${p.id}">${esc(p.name)} · ${esc(p.squad)}</option>`).join('');
+    const coachOpts = db.coaches.map(c => `<option value="${c.id}">${esc(c.name.split(' ')[0])} — ${esc(c.role.split('—')[0].trim())}</option>`).join('');
+    listEl.innerHTML = `<table class="tbl" style="min-width:0"><thead><tr><th>Request</th><th>Wants</th><th>Note</th><th>Link &amp; approve</th></tr></thead><tbody>
+      ${rows.map(r => `<tr data-email="${esc(r.id)}">
+        <td><strong>${esc(r.name || '—')}</strong><br><small class="muted" style="margin:0">${esc(r.email || r.id)}</small></td>
+        <td>${ROLE_LABEL[r.role] || esc(r.role || '—')}</td>
+        <td style="max-width:220px"><small>${esc(r.details || '')}</small></td>
+        <td style="white-space:nowrap">
+          <select class="input req-role" style="width:auto;margin-bottom:6px">
+            <option value="parent" ${r.role === 'coach' ? '' : 'selected'}>Parent</option>
+            <option value="coach" ${r.role === 'coach' ? 'selected' : ''}>Coach</option>
+          </select>
+          <select class="input req-link" style="width:auto;margin-bottom:6px">${r.role === 'coach' ? coachOpts : childOpts}</select>
+          <button class="btn small primary" data-action="access-approve" data-email="${esc(r.id)}">✅ Approve</button>
+          <button class="btn small ghost" data-action="access-reject" data-email="${esc(r.id)}" title="Decline request">🗑</button>
+        </td>
+      </tr>`).join('')}
+    </tbody></table>`;
+    // swap link options when the role select changes
+    $$('.req-role', listEl).forEach(sel => sel.addEventListener('change', () => {
+      const row = sel.closest('tr');
+      const link = row.querySelector('.req-link');
+      link.innerHTML = sel.value === 'coach' ? coachOpts : childOpts;
+    }));
+  } catch (e) {
+    console.warn('requests load failed', e);
+    listEl.innerHTML = '<p class="muted">Could not load requests — check connection, tap ↻ Refresh.</p>';
+    countEl.textContent = '!';
+  }
+}
+
 async function renderAccess() {
   if (!session || session.role !== 'admin') return;
+  renderRequests();
   const listEl = $('#accessList');
   // keep the add-form selects in sync with the roster
   $('#accessCoach').innerHTML = db.coaches.map(c => `<option value="${c.id}">${esc(c.name.split(' ')[0])} — ${esc(c.role.split('—')[0].trim())}</option>`).join('');
@@ -113,6 +163,31 @@ Object.assign(actions, {
       renderAccess();
     } catch (e) { console.warn(e); toast('Could not revoke: ' + (e.code || e.message || e)); }
   },
+  'access-approve': async (el) => {
+    const email = el.dataset.email;
+    const row = el.closest('tr');
+    const role = row.querySelector('.req-role').value;
+    const link = row.querySelector('.req-link').value;
+    if (!window.KUFC_CLOUD) return;
+    const member = { role, coachId: role === 'coach' ? link : null, childId: role === 'parent' ? link : null, createdAt: new Date().toISOString(), createdBy: (session.email || 'admin') + ' (approved request)' };
+    try {
+      const { fs, firestore } = window.KUFC_CLOUD;
+      await fs.setDoc(fs.doc(firestore, 'members', email), member);
+      await fs.deleteDoc(fs.doc(firestore, 'requests', email));
+      toast('Access granted to ' + email + ' ✅');
+      renderAccess();
+    } catch (e) { console.warn(e); toast('Approve failed: ' + (e.code || e.message || e)); }
+  },
+  'access-reject': async (el) => {
+    const email = el.dataset.email;
+    if (!window.KUFC_CLOUD) return;
+    try {
+      const { fs, firestore } = window.KUFC_CLOUD;
+      await fs.deleteDoc(fs.doc(firestore, 'requests', email));
+      toast('Request declined for ' + email);
+      renderAccess();
+    } catch (e) { console.warn(e); toast('Could not decline: ' + (e.code || e.message || e)); }
+  },
   'access-resetpw': async (el) => {
     if (!window.KUFC_CLOUD) return;
     try {
@@ -124,6 +199,7 @@ Object.assign(actions, {
 
 // bind its own controls (loaded after views-c.js, before any user interaction)
 $('#accessRefreshBtn').addEventListener('click', () => renderAccess());
+$('#requestsRefreshBtn').addEventListener('click', () => renderRequests());
 $('#accessAddBtn').addEventListener('click', () => handleAction({ dataset: { action: 'access-add' } }));
 $('#accessGenPwBtn').addEventListener('click', () => handleAction({ dataset: { action: 'access-genpw' } }));
 $('#accessRole').addEventListener('change', syncAccessFormVisibility);

@@ -21,18 +21,36 @@
     <p class="login-tag">Player Development Academy · Believe &amp; Achieve · PCMC</p>
     <p class="login-sub">Club sign-in — admins, coaches &amp; parents</p>
     <div id="authError" class="auth-error" role="alert" hidden></div>
-    <form id="authForm" class="auth-form" novalidate>
-      <label class="fld">Email
-        <input class="input" type="email" name="email" required autocomplete="username" inputmode="email" placeholder="you@example.com" />
-      </label>
-      <label class="fld">Password
-        <input class="input" type="password" name="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" />
-      </label>
-      <button class="btn primary block" type="submit" id="authSubmitBtn">Sign in →</button>
-    </form>
-    <button class="btn ghost small block" id="forgotPasswordBtn" style="margin-top:8px">Forgot password? Email me a reset link</button>
-    <button class="btn ghost small block" id="offlineDemoBtn" style="margin-top:6px">Offline demo (this device only)</button>
-    <p class="login-foot">No account? Ask your club admin — they create logins for coaches &amp; parents from the app.</p>
+    <div id="signinPanel">
+      <form id="authForm" class="auth-form" novalidate>
+        <label class="fld">Email
+          <input class="input" type="email" name="email" required autocomplete="username" inputmode="email" placeholder="you@example.com" />
+        </label>
+        <label class="fld">Password
+          <input class="input" type="password" name="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <button class="btn primary block" type="submit" id="authSubmitBtn">Sign in →</button>
+      </form>
+      <button class="btn ghost small block" id="forgotPasswordBtn" style="margin-top:8px">Forgot password? Email me a reset link</button>
+      <button class="btn gold small block" id="showRequestBtn" style="margin-top:6px">New here? Request access →</button>
+      <button class="btn ghost small block" id="offlineDemoBtn" style="margin-top:6px">Offline demo (this device only)</button>
+    </div>
+    <div id="requestPanel" hidden>
+      <form id="requestForm" class="auth-form" novalidate>
+        <label class="fld">Your name *<input class="input" name="name" required placeholder="e.g. Deepak Galve" /></label>
+        <label class="fld">Email *<input class="input" type="email" name="email" required autocomplete="username" placeholder="you@example.com" /></label>
+        <label class="fld">Choose a password *<input class="input" type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="6+ characters" /></label>
+        <label class="fld">I am a *
+          <select class="input" name="role"><option value="parent">Parent / Guardian</option><option value="coach">Coach</option></select>
+        </label>
+        <label class="fld">Tell us who you are *
+          <textarea class="input" name="details" rows="2" required placeholder="e.g. Parent of Vihaan Deshmukh — U13 Future Six · or: Coach, applied for GK &amp; set pieces"></textarea>
+        </label>
+        <button class="btn primary block" type="submit" id="requestSubmitBtn">Send request to the club →</button>
+      </form>
+      <button class="btn ghost small block" id="showSigninBtn" style="margin-top:8px">← Back to sign in</button>
+    </div>
+    <p class="login-foot">Access is approved by the club admin — parents &amp; coaches only see their own world.</p>
   </div>
 </div>
 
@@ -306,6 +324,10 @@
         <div class="view-head">
           <div class="view-head-tx"><h3>Access &amp; Permissions</h3><p>Who may open the club app. Only signed-in members can read or edit anything. Removing a member revokes access instantly.</p></div>
           <button class="btn ghost" id="accessRefreshBtn">↻ Refresh</button>
+        </div>
+        <div class="card" id="requestsCard" style="margin-bottom:14px">
+          <div class="card-head"><h4>🙋 Requests to join <span class="chip amber" id="requestsCount">0</span></h4><button class="btn small ghost" id="requestsRefreshBtn">↻ Refresh</button></div>
+          <div id="requestsList" class="table-wrap"><p class="muted">Loading…</p></div>
         </div>
         <div class="comm-layout">
           <div class="card">
