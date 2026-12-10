@@ -766,6 +766,15 @@ __STYLE__
             </select>
           </div>
         </div>
+        <div class="field">
+          <label for="branch">Branch / venue</label>
+          <select id="branch" name="branch" required>
+            <option value="" selected disabled>Select branch</option>
+            <option value="alphaloop">Alphaloop — Sector 32A, Nigdi</option>
+            <option value="dak">DAK Sports Hub</option>
+            <option value="uj">UJ Sports</option>
+          </select>
+        </div>
 
         <div class="field">
           <label for="msg">Anything we should know?</label>
@@ -834,12 +843,22 @@ __STYLE__
       </div>
 
       <div>
-        <h5>Find us</h5>
-        <address class="footer__addr">
-          Alphaloop sports complex<br>
-          Sector 32A, Nigdi<br>
-          Pimpri-Chinchwad, Maharashtra 412101
-        </address>
+        <h5>Find us — our branches</h5>
+        <div class="footer__branches">
+          <div class="branch">
+            <div class="branch__name">Alphaloop</div>
+            <div class="branch__addr">Sector 32A, Nigdi<br>Pimpri-Chinchwad, Maharashtra 412101</div>
+            <a href="https://maps.app.goo.gl/nZAyPJLFgjRRYa8J7" target="_blank" rel="noopener" class="branch__map">View on map ↗</a>
+          </div>
+          <div class="branch">
+            <div class="branch__name">DAK Sports Hub</div>
+            <a href="https://maps.app.goo.gl/fgLwjRWYBxiBJtaf9" target="_blank" rel="noopener" class="branch__map">View on map ↗</a>
+          </div>
+          <div class="branch">
+            <div class="branch__name">UJ Sports</div>
+            <a href="https://maps.app.goo.gl/p6GHV3dx6PBKisex8" target="_blank" rel="noopener" class="branch__map">View on map ↗</a>
+          </div>
+        </div>
         <ul style="margin-top:0.9rem">
           <li><a href="https://www.instagram.com/__kaizenutd__" target="_blank" rel="noopener">@__kaizenutd__</a></li>
           <li><a href="#join" data-wa>Chat on WhatsApp</a></li>

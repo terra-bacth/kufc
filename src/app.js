@@ -11,6 +11,13 @@
   var WA_NUMBER = '918788676665';   // country code + number, digits only
   var WA_TEXT = "Hi Kaizen United! I'd like to book a trial session.";
 
+  /* Branch locations — used in the trial form and footer */
+  var BRANCHES = {
+    alphaloop: { name: 'Alphaloop', map: 'https://maps.app.goo.gl/nZAyPJLFgjRRYa8J7' },
+    dak: { name: 'DAK Sports Hub', map: 'https://maps.app.goo.gl/fgLwjRWYBxiBJtaf9' },
+    uj: { name: 'UJ Sports', map: 'https://maps.app.goo.gl/p6GHV3dx6PBKisex8' }
+  };
+
   /* ---------- 1. Boot ---------- */
   var boot = document.getElementById('boot');
   var bootline = document.getElementById('bootline');
@@ -346,6 +353,7 @@
       var prog = (document.getElementById('prog') || {}).value || '';
       var pos = (document.getElementById('pos') || {}).value || '';
       var msg = (document.getElementById('msg') || {}).value || '';
+      var branchSel = (document.getElementById('branch') || {}).value || '';
 
       var lines = [
         "Hi Kaizen United! I'd like to book a trial session.",
@@ -357,6 +365,10 @@
       ];
       if (guardian.trim()) lines.push('Parent/guardian: ' + guardian.trim());
       if (pos) lines.push('Preferred position: ' + pos);
+      if (branchSel && BRANCHES[branchSel]) {
+        var b = BRANCHES[branchSel];
+        lines.push('Branch: ' + b.name + ' · ' + b.map);
+      }
       if (msg.trim()) lines.push('Notes: ' + msg.trim());
       lines.push('', 'Sent via kufc.onrender.com');
 
