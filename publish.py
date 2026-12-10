@@ -418,6 +418,16 @@ def main() -> None:
     # manifest
     write_manifest(dest_map)
 
+    # Kaizen United Club Manager app — copied verbatim so it deploys at /app/
+    app_src = ROOT / "app"
+    if app_src.exists():
+        dst = DIST / "app"
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(app_src, dst, ignore=shutil.ignore_patterns('.DS_Store'))
+        print("app/ copied -> dist/app/  (Club Manager live at /app/)")
+
+    # NOTE: /app/ (Club Manager) is served with no-cache headers via render.yaml; service worker handles offline.
     # single-file version (for sharing) — delegate to build.py
     single_src = ROOT / "kaizen-united-fc.html"
     if not single_src.exists():

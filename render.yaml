@@ -1,0 +1,60 @@
+# Render Blueprint — Kaizen United FC + Club Manager app
+#
+# One static site serves both:
+#   https://kufc.onrender.com/        → the club website
+#   https://kufc.onrender.com/app/    → the Club Manager (PWA, installable)
+#
+# Deploy:  Render Dashboard → New → Blueprint → pick this repo → Apply.
+# Docs:    https://render.com/docs/static-sites
+#
+# Build:   python3 publish.py   (produces dist/ incl. dist/app/)
+# Publish: ./dist
+# Branch:  main
+
+services:
+  - type: web
+    name: kufc
+    runtime: static
+    branch: main
+    buildCommand: python3 publish.py
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+
+    headers:
+      # never cache HTML or the service worker, so updates ship immediately
+      - path: /index.html
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /app/index.html
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /app/sw.js
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /app/manifest.json
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+
+      # aggressively cache fingerprinted / versioned assets
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /app/icons/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+      # security headers
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(), microphone=(), camera=()
+
+    routes:
+      - type: rewrite
+        source: /
+        destination: /index.html
