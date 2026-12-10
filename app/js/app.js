@@ -271,6 +271,7 @@ const NAV = [
   { view: 'assessments', label: 'Assessments', icon: '📈', roles: ['admin', 'coach', 'parent'], title: 'Tests & Assessments' },
   { group: 'Engage' },
   { view: 'communicate', label: 'Communicate', icon: '💬', roles: ['admin', 'coach', 'parent'], title: 'Communication Hub' },
+  { view: 'access', label: 'Access', icon: '🔑', roles: ['admin'], title: 'Access & Permissions' },
 ];
 
 function navForRole(role) { return NAV.filter(n => n.view && n.roles.includes(role)); }

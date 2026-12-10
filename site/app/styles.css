@@ -41,6 +41,14 @@ img { max-width: 100%; }
 .muted { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
 .block { width: 100%; }
 
+/* ───────── AUTH ───────── */
+.auth-error { border: 1px solid #f3c1bd; background: var(--red-soft); color: var(--red); border-radius: 10px; padding: 9px 12px; font-size: .8rem; margin: 0 0 12px; text-align: left; font-weight: 600; }
+.auth-form { text-align: left; }
+.role-chip.sync { background: #fff; color: var(--muted); border: 1px solid var(--line); }
+.role-chip.sync.sync-live { background: var(--green-soft); border-color: #bfe5cf; color: var(--green); }
+.role-chip.sync.sync-off { background: var(--amber-soft); border-color: #eddcae; color: var(--amber); }
+.role-chip.sync.sync-bad { background: var(--red-soft); border-color: #f3c1bd; color: var(--red); }
+
 /* ───────── LOGIN ───────── */
 .login-screen {
   min-height: 100dvh;

@@ -97,42 +97,55 @@ Checklist: tap through **Admin → Players**, **Finance → Ledger**, **Matches*
 | Coaches | `/app/` → **Coach** → pick their name |
 | Parents | `/app/` → **Parent** → pick their child |
 
-## Live sync (Firestore) — ONCE per club, ~5 minutes
+## Live sync + real sign-in (Firestore + Firebase Auth)
 
-The app syncs all data live across every device through a single Firestore document
-(`club/live`). It's already wired in code (`js/firebase-init.js` + `js/app.js`).
-You must do this in the Firebase console for `kufc-manager` (console.firebase.google.com):
+The app uses **email + password** sign-in (not anonymous) with a `members`
+collection that maps email → role. Anonymous access does not work.
 
-1. **Authentication → Sign-in method → Anonymous → Enable → Save.**
-   (The app silently signs every device in anonymously — no passwords to manage.)
-2. **Firestore Database → Rules** → replace EVERYTHING with:
+**Do this ONCE, in order (~10 minutes):**
+
+1. **Authentication → Sign-in method → Email/Password → Enable → Save.**
+   (You can disable "Email link" — not used.)
+2. **Publish the lockdown rules.** Firestore → Rules → replace EVERYTHING with:
+
    ```
    rules_version = '2';
    service cloud.firestore {
      match /databases/{database}/documents {
-       match /club/{doc} { allow read, write: if request.auth != null; }
-       match /{document=**} { allow read, write: if false; }
+       function member() {
+         return request.auth != null &&
+                exists(/databases/$(database)/documents/members/$(request.auth.token.email));
+       }
+       function admin() {
+         return member() &&
+                get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role == 'admin';
+       }
+       match /club/{doc} {
+         allow read, write: if member();
+       }
+       match /members/{email} {
+         allow get: if member() && (admin() || request.auth.token.email == email);
+         allow list: if admin();
+         allow create, update, delete: if admin();
+       }
      }
    }
    ```
-   → **Publish.** (This deletes your open "test mode". Do NOT skip — until you
-   publish, the whole internet can read and overwrite your club's data.)
-3. **Google Cloud console → APIs & Services → Credentials** → open the browser key
-   auto-created by Firebase → **Application restrictions = HTTP referrers** → add
-   `https://kufc.onrender.com/app/*` and `http://localhost:*/*` → Save.
-   (Optional but recommended: it stops anyone using your API key from another website.)
-4. Open `/app/` on two devices side by side. Add a fee on one — the other updates within a second.
+   → **Publish.** Your current rule (`allow read, write: if request.time < timestamp.date(2027, 1, 9)`) lets THE WHOLE INTERNET edit the database — it must go, today.
+   Keep emails lowercase everywhere (doc IDs, user accounts) so lookups match.
+3. **Google Cloud → APIs & Services → Credentials** → browser key (auto-created by Firebase) → Application restrictions = HTTP referrers → `https://kufc.onrender.com/app/*` + `http://localhost:*/*` → Save.
+4. **Bootstrap your first admin — TWO one-time manual steps:**
+   - Authentication → Users → **Add user** → your email (lowercase) + a password → Add user.
+   - Firestore → **Start collection** → name `members` → **Document ID = exactly that email** → field `role` (type string) = `admin` → Save.
+5. Open `/app/` → sign in with that email/password. You land in the admin portal with a **☁️ live sync** chip.
+6. **Add everyone else from inside the app:** nav → **🔑 Access** → *Add / update member* → email + role
+   (coach → pick the coach profile; parent → pick their child) → *🎲 Generate* a temporary password → **Create member** → send the credentials on WhatsApp.
+   Revoking = tap **Revoke** — access dies instantly everywhere (rules check the member doc on every read/write).
 
-How it behaves: localStorage stays as an offline cache (works at the ground with no
-signal), and every save is pushed to the cloud 700 ms later; other devices receive it
-in under a second. Reset demo / any edit syncs everywhere. Data size ceiling is the
-Firestore 1 MB document — plenty for years of club data (we stop pushing at 900 KB and
-warn you well before that).
+**How it behaves:** localStorage is the offline cache (works with no signal at the ground); every save pushes to the cloud 700 ms later; other devices receive changes in under a second. "Offline demo" on the sign-in screen runs a clearly labelled this-device-only demo without touching club data.
 
-> **Privacy note:** anonymous sign-in means anyone with the link can read and edit
-> the data — treat the URL like a shared clubhouse key, not a secret journal. For
-> per-parent privacy (each family sees only their child), ask me to add Firebase
-> email-magic-link sign-in with per-role rules. It's free too, just more moving parts.
+> **Data path & limits:** whole club DB = one Firestore document (`club/live`) — last write wins, ~1 MB ceiling (we warn you at 900 KB; move to per-collection sync if you ever get there). Firebase Spark plan free tier: 50k reads / 20k writes per day — hundreds of times your needs.
+> **Privacy:** only allow-listed members can read or write. Parents see the portal inside the app, but role-based field hiding is still client-side — a determined member could read raw data via the SDK. For strict per-family isolation, the next step is per-collection data + rules — ask if you want it.
 
 ---
 

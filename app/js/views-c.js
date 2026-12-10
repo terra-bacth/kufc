@@ -18,12 +18,12 @@ function renderAll() {
   renderAssessments();
   renderCommunicate();
   if (session.role === 'parent') renderMyFees();
+  if (session.role === 'admin' && typeof renderAccess === 'function') { try { renderAccess(); } catch (e) { console.warn('access render skipped', e); } }
 }
 
 function enterApp() {
-  $('#loginScreen').hidden = true;
-  $('#appShell').hidden = false;
-  $('#roleChip').textContent = session.role === 'admin' ? 'Admin' : session.role === 'coach' ? (coachById(db, session.coachId)?.name || 'Coach') : 'Parent';
+  hideAuth();
+  $('#roleChip').textContent = session.role === 'admin' ? (session.offline ? 'Admin · offline demo' : 'Admin') : session.role === 'coach' ? (coachById(db, session.coachId)?.name || 'Coach') : 'Parent';
   $('#resetDemoBtn').style.display = session.role === 'admin' ? '' : 'none';
   $('#topbarDate').textContent = fmtDate(todayISO());
   renderNav();
@@ -31,7 +31,13 @@ function enterApp() {
   switchView('dashboard');
 }
 
-function logout() { clearSession(); $('#appShell').hidden = true; $('#loginScreen').hidden = false; }
+function logout() {
+  const cloud = window.KUFC_CLOUD;
+  if (cloud && cloud.authFns) { cloud.authFns.signOut(cloud.auth).catch(() => {}); }
+  session = null;
+  clearSession();
+  showAuth();
+}
 
 /* ════════════ ACTION HANDLERS ════════════ */
 const actions = {
@@ -303,13 +309,6 @@ const actions = {
   'resetDemoBtn': () => openModal('Reset demo data?', '<p>Everything you changed will be wiped and the original demo restored — <strong>on this device and in the shared cloud</strong>, so every device sees the demo again.</p>', '<button class="btn ghost" data-close-modal>Keep my changes</button><button class="btn danger" data-action="confirm-reset">Reset everything</button>'),
   'confirm-reset': () => { resetDemo(); closeModal(); },
   'logoutBtn': () => logout(),
-  'coachLoginBtn': () => openModal('Sign in as coach (demo)', `
-    <div class="role-list">${db.coaches.map(c => `<button class="role-btn" data-action="login-coach" data-id="${c.id}"><span class="role-ic">🧑‍🏫</span><span class="role-tx"><strong>${esc(c.fullName)}</strong><small>${esc(c.role)}</small></span><span class="role-arrow">→</span></button>`).join('')}</div>`, ''),
-  'login-coach': (el) => { session = { role: 'coach', coachId: el.dataset.id }; saveSession(); closeModal(); enterApp(); },
-  'parentLoginBtn': () => openModal('Sign in as parent (demo)', `
-    <p class="muted" style="margin-top:0">Pick your child — the parent portal opens for them:</p>
-    <div class="role-list">${db.players.filter(p => p.parent !== 'Self-managed').slice(0, 12).map(p => `<button class="role-btn" data-action="login-parent" data-id="${p.id}"><span class="role-ic">👦</span><span class="role-tx"><strong>${esc(p.name)}</strong><small>Parent: ${esc(p.parent)} · ${esc(p.squad)}</small></span><span class="role-arrow">→</span></button>`).join('')}</div>`, ''),
-  'login-parent': (el) => { session = { role: 'parent', childId: el.dataset.id }; saveSession(); closeModal(); enterApp(); },
 };
 
 function handleAction(el) {
@@ -427,10 +426,18 @@ function boot() {
   $('#resetDemoBtn').addEventListener('click', () => handleAction({ dataset: { action: 'resetDemoBtn' } }));
   $('#logoutBtn').addEventListener('click', () => handleAction({ dataset: { action: 'logoutBtn' } }));
 
-  // role login cards
-  $('.role-btn[data-role="admin"]').addEventListener('click', () => { session = { role: 'admin' }; saveSession(); enterApp(); });
-  $('#coachLoginBtn').addEventListener('click', () => handleAction({ dataset: { action: 'coachLoginBtn' } }));
-  $('#parentLoginBtn').addEventListener('click', () => handleAction({ dataset: { action: 'parentLoginBtn' } }));
+  // real authentication — email + password + members collection
+  $('#authForm').addEventListener('submit', onAuthSubmit);
+  $('#forgotPasswordBtn').addEventListener('click', onForgotPassword);
+  $('#offlineDemoBtn').addEventListener('click', () => {
+    session = { role: 'admin', email: 'offline-demo', offline: true };
+    enterApp();
+    setSyncChip('off');
+    toast('Offline demo — this device only, nothing syncs ⚠️');
+  });
+  window.addEventListener('kufc:cloud-ready', initAuth);
+  window.addEventListener('kufc:cloud-unavailable', () => setSyncChip('bad'));
+  if (window.KUFC_CLOUD) initAuth();
 
   // esc closes modal
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
@@ -452,12 +459,98 @@ function boot() {
     navigator.serviceWorker.register('sw.js').catch(() => { /* offline file:// still works via cache */ });
   }
 
-  // go
-  if (session && (session.role === 'admin' || (session.role === 'coach' && session.coachId) || (session.role === 'parent' && session.childId))) {
-    enterApp();
-  } else {
-    $('#loginScreen').hidden = false; $('#appShell').hidden = true;
+  // cloud decides who gets in — see initAuth()
+  if (!window.KUFC_CLOUD) showAuth();
+}
+
+/* ════════ AUTH ════════ */
+let authInited = false;
+let pendingAuthNotice = null;
+function setSyncChip(state) {
+  const el = $('#syncChip'); if (!el) return;
+  el.hidden = false;
+  el.classList.remove('sync-live', 'sync-off', 'sync-bad');
+  if (state === 'live') { el.textContent = '☁️ live sync'; el.classList.add('sync-live'); }
+  else if (state === 'bad') { el.textContent = '⚠️ sync lost'; el.classList.add('sync-bad'); }
+  else { el.textContent = '⚠️ offline'; el.classList.add('sync-off'); }
+}
+function showAuth(msg) {
+  $('#appShell').hidden = true;
+  $('#authScreen').hidden = false;
+  const err = $('#authError');
+  if (msg) { err.hidden = false; err.textContent = msg; } else { err.hidden = true; err.textContent = ''; }
+}
+function hideAuth() { $('#authScreen').hidden = true; $('#appShell').hidden = false; }
+
+async function onAuthSubmit(e) {
+  e.preventDefault();
+  const form = e.target;
+  const email = (form.querySelector('[name=email]').value || '').trim().toLowerCase();
+  const password = form.querySelector('[name=password]').value || '';
+  const btn = $('#authSubmitBtn');
+  const cloud = window.KUFC_CLOUD;
+  if (!cloud) { showAuth('Could not reach the club cloud — check your internet and reload.'); return; }
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    await cloud.authFns.signInWithEmailAndPassword(cloud.auth, email, password);
+    // onAuthStateChanged in initAuth() takes it from here
+  } catch (err) {
+    const code = err && err.code || '';
+    const msg = code.includes('wrong-password') || code.includes('invalid-credential') ? 'Wrong email or password.'
+      : code.includes('user-not-found') ? 'No account for that email — ask your club admin.'
+      : code.includes('too-many-requests') ? 'Too many tries — wait a minute and try again.'
+      : 'Sign-in failed (' + (code || 'unknown') + '). Check your connection.';
+    showAuth(msg);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign in →';
   }
+}
+async function onForgotPassword() {
+  const email = ($('#authForm [name=email]').value || '').trim().toLowerCase();
+  if (!email) { showAuth('Type your email first, then tap “Forgot password”.'); return; }
+  const cloud = window.KUFC_CLOUD;
+  if (!cloud) { showAuth('Could not reach the club cloud — check your internet and reload.'); return; }
+  try {
+    await cloud.authFns.sendPasswordResetEmail(cloud.auth, email);
+    showAuth('Reset link sent to ' + email + ' — check your inbox (and spam).');
+  } catch (e) { showAuth('Could not send the reset email (' + (e.code || e.message || e) + ').'); }
+}
+
+function initAuth() {
+  if (authInited || !window.KUFC_CLOUD) return;
+  authInited = true;
+  const { auth, authFns, fs, firestore } = window.KUFC_CLOUD;
+  setSyncChip('off');
+  authFns.onAuthStateChanged(auth, async (user) => {
+    if (!user) { session = null; clearSession(); setSyncChip('off'); showAuth(pendingAuthNotice || undefined); pendingAuthNotice = null; return; }
+    const email = (user.email || '').toLowerCase();
+    try {
+      const snap = await fs.getDoc(fs.doc(firestore, 'members', email));
+      if (!snap.exists()) {
+        pendingAuthNotice = 'Your account is not authorised for the club app yet. Ask your admin to add you in Access.';
+        await authFns.signOut(auth);   // triggers the !user branch, which shows pendingAuthNotice
+        return;
+      }
+      const m = snap.data();
+      session = { email, role: m.role || 'parent', coachId: m.coachId || null, childId: m.childId || null };
+      saveSession();
+      startCloudSync();
+      setSyncChip('live');
+      enterApp();
+    } catch (e) {
+      console.warn('member lookup failed', e);
+      const cached = loadSession();
+      if (cached && cached.email === email) {
+        session = cached;
+        startCloudSync();
+        setSyncChip('off');
+        enterApp();
+        toast('Offline — showing your cached access');
+      } else {
+        showAuth('Could not verify your access — check connection and reload.');
+      }
+    }
+  });
 }
 
 boot();

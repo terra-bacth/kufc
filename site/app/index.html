@@ -14,30 +14,25 @@
 <body>
 
 <!-- ══════════ LOGIN ══════════ -->
-<div id="loginScreen" class="login-screen">
+<div id="authScreen" class="login-screen">
   <div class="login-card">
     <img class="login-crest" src="icons/icon-512.png" alt="Kaizen United FC crest" />
     <h1 class="login-title">KAIZEN <span>UNITED</span></h1>
     <p class="login-tag">Player Development Academy · Believe &amp; Achieve · PCMC</p>
-    <p class="login-sub">Club Manager — one app, the whole club.</p>
-    <div class="role-list">
-      <button class="role-btn admin" data-role="admin">
-        <span class="role-ic">🛠️</span>
-        <span class="role-tx"><strong>Club Admin</strong><small>Everything — players, fees, finance, matches, reports</small></span>
-        <span class="role-arrow">→</span>
-      </button>
-      <button class="role-btn coach" id="coachLoginBtn">
-        <span class="role-ic">🧑‍🏫</span>
-        <span class="role-tx"><strong>Head Coach / Coach</strong><small>My batches, players, attendance, matches, assessments</small></span>
-        <span class="role-arrow">→</span>
-      </button>
-      <button class="role-btn parent" id="parentLoginBtn">
-        <span class="role-ic">👨‍👩‍👧</span>
-        <span class="role-tx"><strong>Parent</strong><small>My child's attendance, fees, matches, reports &amp; coach mail</small></span>
-        <span class="role-arrow">→</span>
-      </button>
-    </div>
-    <p class="login-foot">Free forever · Works offline · Demo data included — reset any time from the top bar.</p>
+    <p class="login-sub">Club sign-in — admins, coaches &amp; parents</p>
+    <div id="authError" class="auth-error" role="alert" hidden></div>
+    <form id="authForm" class="auth-form" novalidate>
+      <label class="fld">Email
+        <input class="input" type="email" name="email" required autocomplete="username" inputmode="email" placeholder="you@example.com" />
+      </label>
+      <label class="fld">Password
+        <input class="input" type="password" name="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" />
+      </label>
+      <button class="btn primary block" type="submit" id="authSubmitBtn">Sign in →</button>
+    </form>
+    <button class="btn ghost small block" id="forgotPasswordBtn" style="margin-top:8px">Forgot password? Email me a reset link</button>
+    <button class="btn ghost small block" id="offlineDemoBtn" style="margin-top:6px">Offline demo (this device only)</button>
+    <p class="login-foot">No account? Ask your club admin — they create logins for coaches &amp; parents from the app.</p>
   </div>
 </div>
 
@@ -66,6 +61,7 @@
         <small id="topbarDate"></small>
       </div>
       <div class="topbar-actions">
+        <span id="syncChip" class="role-chip sync sync-off" hidden>⚠️ offline</span>
         <span id="roleChip" class="role-chip"></span>
         <button id="resetDemoBtn" class="btn ghost small" title="Restore the original demo data">↺ Reset demo</button>
         <button id="logoutBtn" class="btn ghost small">Log out</button>
@@ -305,6 +301,46 @@
         </div>
       </section>
 
+      <!-- ───────── ACCESS (ADMIN) ───────── -->
+      <section class="view" id="view-access" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Access &amp; Permissions</h3><p>Who may open the club app. Only signed-in members can read or edit anything. Removing a member revokes access instantly.</p></div>
+          <button class="btn ghost" id="accessRefreshBtn">↻ Refresh</button>
+        </div>
+        <div class="comm-layout">
+          <div class="card">
+            <div class="card-head"><h4>Add / update member</h4></div>
+            <form id="accessAddForm" class="form-grid">
+              <label class="fld full">Email *<input class="input" name="email" type="email" required placeholder="parent@example.com" /></label>
+              <label class="fld">Role *
+                <select class="input" name="role" id="accessRole">
+                  <option value="parent">Parent</option>
+                  <option value="coach">Coach</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              <label class="fld" id="accessCoachWrap" hidden>Coach
+                <select class="input" name="coachId" id="accessCoach"></select>
+              </label>
+              <label class="fld full" id="accessChildWrap">Child (parent)
+                <select class="input" name="childId" id="accessChild"></select>
+              </label>
+              <label class="fld full">Temporary password *<input class="input" name="password" id="accessTempPw" required minlength="6" autocomplete="new-password" placeholder="Share on WhatsApp; they can reset later" /></label>
+            </form>
+            <div class="compose-actions">
+              <button class="btn ghost" id="accessGenPwBtn">🎲 Generate</button>
+              <button class="btn primary" id="accessAddBtn">Create member</button>
+            </div>
+            <p class="muted" style="margin-top:10px">Creates the Firebase login + club access in one step. If the login already exists in Firebase, only the access is updated.</p>
+            <div id="accessResult"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h4>Current members</h4><span class="chip" id="accessCount">—</span></div>
+            <div id="accessList" class="table-wrap"><p class="muted">Loading…</p></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ───────── PARENT: MY FEES ───────── -->
       <section class="view" id="view-myfees" role="tabpanel">
         <div class="view-head"><div class="view-head-tx"><h3>Fees &amp; Payments</h3><p>Every payment and receipt for your child.</p></div></div>
@@ -338,5 +374,6 @@
 <script src="js/views-a.js"></script>
 <script src="js/views-b.js"></script>
 <script src="js/views-c.js"></script>
+<script src="js/access.js"></script>
 </body>
 </html>
