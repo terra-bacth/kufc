@@ -50,6 +50,7 @@ SITE_URL = "https://kufc.onrender.com/"  # public URL, used for canonical + link
 IMAGES = {
     "CREST": "crest.png",
     "COACH_JERRY": "coach-jerry.jpg",
+    "COACH_AVISHKAR": "coach-avishkar.jpg",
     "HERO": "hero-action.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
