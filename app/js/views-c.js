@@ -92,11 +92,21 @@ const actions = {
   'save-attendance': () => saveAttendance(),
 
   /* leaves */
-  'save-leave': () => {
-    const f = $('#addLeaveForm'); if (!f.reportValidity()) return;
-    const v = Object.fromEntries(new FormData(f).entries());
-    db.leaves.push({ id: uid('l'), playerId: v.playerId, from: v.from, to: v.to, reason: v.reason.trim(), status: 'pending', appliedOn: todayISO() });
-    save(); closeModal(); renderLeaves(); renderDashboard(); toast('Leave request submitted — coach/admin will review.');
+  'save-leave': () => submitLeave(),
+  'lr-approve': async (el) => {
+    const id = el.dataset.id; if (!id) return;
+    db.leaves.push({ id: uid('l'), playerId: el.dataset.player, from: el.dataset.from, to: el.dataset.to, reason: el.dataset.reason || '', status: 'approved', appliedOn: el.dataset.from || todayISO(), requestedBy: el.dataset.by || null, reviewedOn: todayISO() });
+    save();
+    const cloud = window.KUFC_CLOUD;
+    if (cloud) { try { await cloud.fs.deleteDoc(cloud.fs.doc(cloud.firestore, 'leaveRequests', id)); } catch (e) { console.warn('leaveRequest cleanup failed', e); } }
+    renderLeaves(); renderDashboard(); toast('Leave approved ✔ — the family will see it as approved.');
+  },
+  'lr-decline': async (el) => {
+    const id = el.dataset.id; if (!id) return;
+    const cloud = window.KUFC_CLOUD;
+    if (!cloud) { toast('⚠️ No cloud connection — could not decline. Try again online.'); return; }
+    try { await cloud.fs.deleteDoc(cloud.fs.doc(cloud.firestore, 'leaveRequests', id)); } catch (e) { console.warn('leaveRequest decline failed', e); toast('Could not decline — try again online.'); return; }
+    renderLeaves(); toast('Request declined — the family will no longer see it.');
   },
   'leave-approve': (el) => { const l = db.leaves.find(x => x.id === el.dataset.id); l.status = 'approved'; save(); renderLeaves(); toast('Leave approved ✔'); },
   'leave-reject': (el) => { const l = db.leaves.find(x => x.id === el.dataset.id); l.status = 'rejected'; save(); renderLeaves(); toast('Leave rejected.'); },
@@ -411,6 +421,7 @@ function boot() {
   $('#addBatchBtn').addEventListener('click', () => openModal('Add batch (demo)', '<p class="muted">Create batches here in the full version. Reset demo restores the 5 seeded batches.</p>', '<button class="btn primary" data-close-modal>Got it</button>'));
   $('#addAssessmentBtn').addEventListener('click', () => addAssessmentModal());
   $('#addLeaveBtn').addEventListener('click', addLeaveModal);
+  const lrRefresh = $('#leaveRequestsRefreshBtn'); if (lrRefresh) lrRefresh.addEventListener('click', renderLeaves);
   $('#remindAllBtn').addEventListener('click', () => handleAction({ dataset: { action: 'remind-all' } }));
   $$('[data-add-player]').forEach(b => b.addEventListener('click', addPlayerModal));
   $('#hamburger').addEventListener('click', openSidebar);

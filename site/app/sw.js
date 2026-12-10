@@ -1,6 +1,6 @@
 /* Kaizen United FC — Club Manager · offline service worker
    Strategy: precache the app shell; cache-first for same-origin GET requests. */
-const CACHE = 'kufc-app-v7';
+const CACHE = 'kufc-app-v8';
 const SHELL = [
   './',
   './index.html',

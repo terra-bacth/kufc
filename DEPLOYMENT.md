@@ -120,7 +120,15 @@ collection that maps email → role. Anonymous access does not work.
          return member() &&
                 get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role == 'admin';
        }
-       match /club/{doc} { allow read, write: if member(); }
+       function staff() {
+         return member() &&
+                get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role in ['admin', 'coach'];
+       }
+       match /club/{doc} {
+         allow read: if member();
+         // option 2: ONLY admin/coach may write the shared ledger — parents cannot alter it, even via devtools
+         allow write: if staff();
+       }
        match /members/{email} {
          allow get: if member() && (admin() || request.auth.token.email == email);
          allow list: if admin();
@@ -132,6 +140,12 @@ collection that maps email → role. Anonymous access does not work.
            && request.auth.token.email == email
            && !exists(/databases/$(database)/documents/members/$(email));
          allow read, write: if admin();
+       }
+       match /leaveRequests/{id} {
+         // parent's own leave requests (they cannot write the ledger) — staff review & merge
+         allow create: if member() && (staff() || request.resource.data.requestedBy == request.auth.token.email);
+         allow get, list: if staff() || (member() && resource.data.requestedBy == request.auth.token.email);
+         allow update, delete: if staff();
        }
      }
    }
@@ -152,6 +166,11 @@ collection that maps email → role. Anonymous access does not work.
    - **Direct add (best for you/coaches):** **🔑 Access → Add / update member** → email + role + 🎲 generated
      temporary password → **Create member** (creates their login + access in one click) → send credentials on WhatsApp.
    - Revoking = tap **Revoke** — access dies instantly everywhere (rules check the member doc on every read/write).
+   - Parent roles have **no write access** to the club ledger at all — their only write is a leave request into the
+     `leaveRequests` mailbox (parent's own email only, enforced by rules). You approve it in **Leaves → Review parent
+     leave requests**; the approved leave lands in the normal Leaves table. This is the strongest this single-document
+     design supports — a technical parent can still *read* raw club data (names, fees, phone numbers) with the SDK;
+     per-family *read* isolation would need a full per-collection restructure.
 
 **How sign-in & roles work:** sign-in never asks for a role — the `members/{email}` doc you approve decides it.
 Parent → sees only their child's world. Coach → their batches, matches, assessments. Admin → everything incl. 🔑 Access.

@@ -8,7 +8,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import {
   getFirestore, doc, getDoc, setDoc, getDocs, deleteDoc, collection,
-  onSnapshot, serverTimestamp, enableIndexedDbPersistence,
+  onSnapshot, serverTimestamp, enableIndexedDbPersistence, query, where,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
@@ -47,7 +47,7 @@ try {
   window.KUFC_CLOUD = {
     auth,
     firestore,
-    fs: { doc, getDoc, setDoc, getDocs, deleteDoc, collection, onSnapshot, serverTimestamp },
+    fs: { doc, getDoc, setDoc, getDocs, deleteDoc, collection, onSnapshot, serverTimestamp, query, where },
     authFns: { onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword },
     /** Create a Firebase login for a member without disturbing the admin's session. */
     async createMemberUser(email, password) {

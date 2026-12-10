@@ -432,6 +432,7 @@ function renderLeaves() {
       return `<tr><td>${esc(p ? p.name : '—')}</td><td>${fmtDate(l.from)}${l.to !== l.from ? ' → ' + fmtDate(l.to) : ''}</td><td>${esc(l.reason)}</td><td>${badge}</td>
       ${mine ? '' : (l.status === 'pending' ? `<td style="white-space:nowrap"><button class="btn small primary" data-action="leave-approve" data-id="${l.id}">Approve</button> <button class="btn small ghost" data-action="leave-reject" data-id="${l.id}">Reject</button></td>` : '<td></td>')}</tr>`; }).join('') || '<tr><td colspan="5" class="muted">No leave requests.</td></tr>'}
   </tbody></table>`;
+  loadLeaveRequests();
 }
 
 function addLeaveModal() {
@@ -444,6 +445,65 @@ function addLeaveModal() {
       <label class="fld full">Reason *<textarea class="input" name="reason" rows="2" required placeholder="e.g. Exam, family function, injury…"></textarea></label>
     </form>`,
   `<button class="btn ghost" data-close-modal>Cancel</button><button class="btn primary" data-action="save-leave">Submit request</button>`);
+}
+
+/* ════════════ LEAVE REQUESTS (parent → staff mailbox) ════════════ */
+/* Parents have NO write access to the club ledger (Firestore rules).
+   Their leave request goes to its own collection; staff approve it into db.leaves. */
+async function submitLeave() {
+  const f = $('#addLeaveForm'); if (!f.reportValidity()) return;
+  const v = Object.fromEntries(new FormData(f).entries());
+  if (!session || session.role !== 'parent') {
+    db.leaves.push({ id: uid('l'), playerId: v.playerId, from: v.from, to: v.to, reason: v.reason.trim(), status: 'pending', appliedOn: todayISO() });
+    save(); closeModal(); renderLeaves(); renderDashboard(); toast('Leave request submitted — coach/admin will review.');
+    return;
+  }
+  const cloud = window.KUFC_CLOUD;
+  if (!cloud) { toast('⚠️ No cloud connection — leave request not sent. Try again when online.'); return; }
+  try {
+    const id = 'lr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const child = playerById(db, v.playerId);
+    const payload = { playerId: v.playerId, playerName: (child && child.name) || null, from: v.from, to: v.to, reason: v.reason.trim(), status: 'pending', requestedBy: session.email, requestedOn: todayISO(), createdAt: new Date().toISOString() };
+    await cloud.fs.setDoc(cloud.fs.doc(cloud.firestore, 'leaveRequests', id), payload);
+    closeModal(); toast('Leave request sent to the club — you\'ll see it here until it\'s reviewed.');
+    renderLeaves();
+  } catch (e) {
+    console.warn('leave request failed', e);
+    toast('Could not send the leave request (' + ((e && e.code) || e) + ').');
+  }
+}
+
+async function loadLeaveRequests() {
+  const card = $('#leaveRequestsCard'); if (!card) return;
+  const isStaff = session && (session.role === 'admin' || session.role === 'coach');
+  const cloud = window.KUFC_CLOUD;
+  if (!cloud || !session) { card.hidden = true; return; }
+  const { fs, firestore } = cloud;
+  let snap;
+  try {
+    if (isStaff) snap = await fs.getDocs(fs.collection(firestore, 'leaveRequests'));
+    else {
+      if (!fs.query || !fs.where) { card.hidden = true; return; }   // stale cached SDK — needs a refresh after deploy
+      snap = await fs.getDocs(fs.query(fs.collection(firestore, 'leaveRequests'), fs.where('requestedBy', '==', session.email)));
+    }
+  } catch (e) { console.warn('leave requests read failed', e); card.hidden = true; return; }
+  const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  card.hidden = false;
+  $('#leaveRequestsCount').textContent = String(rows.length);
+  $('#leaveRequestsTitle').textContent = isStaff ? 'Review parent leave requests' : 'Your leave requests awaiting review';
+  const wrap = $('#leaveRequestsList');
+  if (!rows.length) {
+    wrap.innerHTML = '<p class="muted" style="padding:8px 2px">' + (isStaff ? 'No parent requests waiting 🎉' : 'Nothing waiting for review — approved requests appear in the table below.') + '</p>';
+    return;
+  }
+  if (isStaff) {
+    wrap.innerHTML = '<table class="tbl"><thead><tr><th>Player</th><th>Dates</th><th>Reason</th><th>From</th><th></th></tr></thead><tbody>' + rows.map(r => {
+      const p = playerById(db, r.playerId);
+      return `<tr data-id="${esc(r.id)}"><td><strong>${esc((p && p.name) || r.playerName || '—')}</strong></td><td>${fmtDate(r.from)}${r.to && r.to !== r.from ? ' → ' + fmtDate(r.to) : ''}</td><td style="max-width:200px">${esc(r.reason || '')}</td><td><small class="muted" style="margin:0">${esc(r.requestedBy || '')}</small></td><td style="white-space:nowrap"><button class="btn small primary" data-action="lr-approve" data-id="${esc(r.id)}" data-player="${esc(r.playerId)}" data-from="${esc(r.from)}" data-to="${esc(r.to || r.from)}" data-reason="${esc(r.reason || '')}" data-by="${esc(r.requestedBy || '')}">✔ Approve</button> <button class="btn small ghost" data-action="lr-decline" data-id="${esc(r.id)}">Decline</button></td></tr>`;
+    }).join('') + '</tbody></table>';
+  } else {
+    wrap.innerHTML = '<table class="tbl"><thead><tr><th>Dates</th><th>Reason</th><th>Status</th></tr></thead><tbody>' + rows.map(r => `<tr><td>${fmtDate(r.from)}${r.to && r.to !== r.from ? ' → ' + fmtDate(r.to) : ''}</td><td>${esc(r.reason || '')}</td><td><span class="chip amber">Awaiting review</span></td></tr>`).join('') + '</tbody></table><p class="muted" style="margin-top:6px">Once the coach/admin approves it, it moves into the table below. Declined requests disappear.</p>';
+  }
 }
 
 /* ════════════ GROUND COST helper (shared with finance) ════════════ */
