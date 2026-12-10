@@ -193,3 +193,46 @@ publish directory `site`.
 
 Keep `SITE_URL` (in `build.py` and `publish.py`) in sync if you rename the service — it drives the
 canonical link and the WhatsApp/Instagram link previews.
+
+---
+
+## 9. NEW — The Kaizen United Club Manager app (`app/`)
+
+**The whole academy in one installable app — free, offline-first, your data stays on your phone.**
+Built from the full club-manager spec (admin / coach / parent), with your real club details, your real 2025/26 honours record and realistic demo data.
+
+### What's inside (all working, all offline)
+- **Command Dashboard** — today's sessions, collected today/month, outstanding dues, 7-day fixtures, alerts, quick actions
+- **Players** — 25-player roster, full profiles (personal · football · medical/docs · fee history · performance log · skill radar), search & filters, add/remove
+- **Coaches / Grounds / Batches** — licences, salaries & match fees, rent per session & month, capacity vs strength, rosters
+- **Attendance** — one-tap P/L/A per batch, auto-WhatsApp notify buttons for absent/late kids, monthly % per player
+- **Leaves** — parent applications, approve/reject queue
+- **💰 Finance Hub** — ledger with modes, **monthly P&L (6 months)**, income-vs-expense chart, expense donut, **outstanding dues + WhatsApp reminders**, payroll with match fees, ground cost analysis, **CSV export for your CA**, printable P&L and **printable fee receipts**
+- **Matches** — schedule, line-up builder (formation + XI), **match-day result entry that auto-updates goals/MOTM/ratings**, results archive, share result on WhatsApp
+- **Tournaments & Honours** — your real honours board (Crusaders · Ravet · Elite 5s · Future Six + runners-up + individual awards), medal table, "Copy for website" button
+- **Inventory** — stock with low-stock alerts, issue/return log, restock (books the expense automatically)
+- **Materials** — tagged drill library with video/PDF links, assign to batches
+- **Assessments** — beep test / 30m sprint trends, skill radar, printable **report cards for parents**
+- **Communication Hub** — WhatsApp broadcast (per-recipient pre-filled links), fee/match/emergency templates, announcement log
+- **Parent portal** — child's dashboard, attendance history, fees & receipts, fixtures, leave application, report card
+- **Coach portal** — their batches, players, attendance, matches, materials, assessments only
+
+### Try it right now
+The app folder is copied into `site/app/`, so after your next deploy it's live at **`https://kufc.onrender.com/app/`**.
+Open it on your phone → use it → **share the URL with your coaches.**
+
+### Install it like an app (free — this gives you a real APK on Android)
+**Android (Chrome):** open the app URL → tap **⋮ (menu)** → **Install app** / **Add to Home screen**. Android installs it as a true WebAPK — an actual `.apk` in your app drawer, signed via Play services, works offline, zero cost.
+**iPhone (Safari):** Share button → **Add to Home Screen**.
+**Desktop (Chrome/Edge):** install icon in the address bar.
+
+Demo logins on the opening screen: **Club Admin** (everything) → **Coach** (Jerry / Avishkar / Amol) → **Parent** (pick Abhinay Galve or any kid). Data lives in your browser's storage — hit **↺ Reset demo** in the top bar to restore the original data any time.
+
+### Want a standalone APK file to sideload? (optional, also free)
+A raw APK can't be built in this environment (needs the Android SDK), but your machine can do it for free:
+1. Install **Android Studio** (free) and open this folder as a Capacitor project — or simplest: use **PWABuilder** (https://www.pwabuilder.com), paste the app URL, download the Android package.
+2. Or in Chrome remote debugging, right-click the installed WebAPK → "Extract APK".
+No fee, no account, no server — your club owns it outright.
+
+### Files
+`app/` — source (index.html, styles.css, js/*.js, manifest.json, sw.js, icons/) · `site/app/` — the deployed copy (served at `/app/`). Rebuild the site with `python3 build.py` does NOT touch `site/app/`; re-copy with `rm -rf site/app && cp -r app site/app` after edits.

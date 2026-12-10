@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#7b0100" />
+<meta name="description" content="Kaizen United FC — the whole club in one app: players, batches, attendance, fees, matches, honours, kit and parent updates." />
+<title>Kaizen United — Club Manager</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ══════════ LOGIN ══════════ -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <img class="login-crest" src="icons/icon-512.png" alt="Kaizen United FC crest" />
+    <h1 class="login-title">KAIZEN <span>UNITED</span></h1>
+    <p class="login-tag">Player Development Academy · Believe &amp; Achieve · PCMC</p>
+    <p class="login-sub">Club Manager — one app, the whole club.</p>
+    <div class="role-list">
+      <button class="role-btn admin" data-role="admin">
+        <span class="role-ic">🛠️</span>
+        <span class="role-tx"><strong>Club Admin</strong><small>Everything — players, fees, finance, matches, reports</small></span>
+        <span class="role-arrow">→</span>
+      </button>
+      <button class="role-btn coach" id="coachLoginBtn">
+        <span class="role-ic">🧑‍🏫</span>
+        <span class="role-tx"><strong>Head Coach / Coach</strong><small>My batches, players, attendance, matches, assessments</small></span>
+        <span class="role-arrow">→</span>
+      </button>
+      <button class="role-btn parent" id="parentLoginBtn">
+        <span class="role-ic">👨‍👩‍👧</span>
+        <span class="role-tx"><strong>Parent</strong><small>My child's attendance, fees, matches, reports &amp; coach mail</small></span>
+        <span class="role-arrow">→</span>
+      </button>
+    </div>
+    <p class="login-foot">Free forever · Works offline · Demo data included — reset any time from the top bar.</p>
+  </div>
+</div>
+
+<!-- ══════════ APP SHELL ══════════ -->
+<div id="appShell" class="app-shell" hidden>
+
+  <aside id="sidebar" class="sidebar" aria-label="Main navigation">
+    <div class="side-brand">
+      <img src="icons/icon-512.png" alt="" />
+      <div><strong>KAIZEN UNITED</strong><small>Club Manager</small></div>
+      <button id="sideClose" class="icon-btn side-close" aria-label="Close menu">✕</button>
+    </div>
+    <nav id="navList" class="side-nav"></nav>
+    <div class="side-foot">
+      <div class="side-wa" id="sideWaiCta">💬 <span>WhatsApp the club</span></div>
+      <small id="sideVenue">Alphaloop Sports Complex, Sector 32A, Nigdi, PCMC 412101</small>
+    </div>
+  </aside>
+  <div id="sideScrim" class="side-scrim" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="hamburger" class="icon-btn hamburger" aria-label="Open menu">☰</button>
+      <div class="topbar-title">
+        <h2 id="viewTitle">Dashboard</h2>
+        <small id="topbarDate"></small>
+      </div>
+      <div class="topbar-actions">
+        <span id="roleChip" class="role-chip"></span>
+        <button id="resetDemoBtn" class="btn ghost small" title="Restore the original demo data">↺ Reset demo</button>
+        <button id="logoutBtn" class="btn ghost small">Log out</button>
+      </div>
+    </header>
+
+    <div class="views">
+
+      <!-- ───────── DASHBOARD ───────── -->
+      <section class="view" id="view-dashboard" role="tabpanel"></section>
+
+      <!-- ───────── PLAYERS ───────── -->
+      <section class="view" id="view-players" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Players</h3><p>Full roster — profile, development tracker, performance &amp; fee history.</p></div>
+          <button class="btn primary" data-add-player>+ Add Player</button>
+        </div>
+        <div class="filter-bar">
+          <input id="playerSearch" class="input" type="search" placeholder="Search name, parent, position…" />
+          <select id="playerSquadFilter" class="input"></select>
+          <select id="playerAgeFilter" class="input"></select>
+        </div>
+        <div id="playersGrid" class="player-grid"></div>
+      </section>
+
+      <!-- ───────── COACHES ───────── -->
+      <section class="view" id="view-coaches" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Coaches</h3><p>Licences, batches, salary &amp; match fees, reviews.</p></div>
+          <button class="btn primary" id="addCoachBtn">+ Add Coach</button>
+        </div>
+        <div id="coachesGrid" class="card-grid"></div>
+      </section>
+
+      <!-- ───────── GROUNDS ───────── -->
+      <section class="view" id="view-grounds" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Grounds &amp; Branches</h3><p>Venues, rental cost per session and per month.</p></div>
+          <button class="btn primary" id="addGroundBtn">+ Add Ground</button>
+        </div>
+        <div id="groundsGrid" class="card-grid"></div>
+      </section>
+
+      <!-- ───────── BATCHES ───────── -->
+      <section class="view" id="view-batches" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Batches &amp; Squads</h3><p>Timings, grounds, coaches, capacity and monthly fee.</p></div>
+          <button class="btn primary" id="addBatchBtn">+ Add Batch</button>
+        </div>
+        <div id="batchesGrid" class="card-grid"></div>
+      </section>
+
+      <!-- ───────── ATTENDANCE ───────── -->
+      <section class="view" id="view-attendance" role="tabpanel">
+        <div class="view-head"><div class="view-head-tx"><h3>Attendance</h3><p>One-tap marking. Parents get a WhatsApp note when a child is absent or late.</p></div></div>
+        <div class="attend-toolbar card">
+          <label>Batch <select id="attendBatch" class="input"></select></label>
+          <label>Date <input id="attendDate" type="date" class="input" /></label>
+          <div class="attend-actions">
+            <button class="btn ghost" id="markAllPresentBtn">✓ All present</button>
+            <button class="btn primary" id="saveAttendanceBtn">Save attendance</button>
+          </div>
+        </div>
+        <div id="attendanceList" class="attend-list"></div>
+        <div class="card">
+          <div class="card-head"><h4>Monthly attendance %</h4><span id="attendMonthLabel" class="chip"></span></div>
+          <div id="monthlyAttendance" class="month-attend"></div>
+        </div>
+      </section>
+
+      <!-- ───────── LEAVES ───────── -->
+      <section class="view" id="view-leaves" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Leaves</h3><p>Requests from parents — approve or reject, balances tracked.</p></div>
+          <button class="btn primary" id="addLeaveBtn">+ Apply for leave</button>
+        </div>
+        <div id="leaveSummary" class="stat-row"></div>
+        <div id="leavesList" class="table-wrap card"></div>
+      </section>
+
+      <!-- ───────── FINANCE ───────── -->
+      <section class="view" id="view-finance" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Finance Hub</h3><p>Income, expenses, outstanding dues, payroll and P&amp;L — tax-export ready.</p></div>
+          <div class="head-actions">
+            <button class="btn ghost" id="exportCsvBtn">⬇ Export CSV</button>
+            <button class="btn ghost" id="printPnlBtn">🖨 Print P&amp;L</button>
+            <button class="btn primary" id="addTxnBtn">+ Add entry</button>
+          </div>
+        </div>
+        <div class="tabs" id="financeTabs">
+          <button class="tab active" data-ftab="overview">Overview</button>
+          <button class="tab" data-ftab="txns">Ledger</button>
+          <button class="tab" data-ftab="outstanding">Outstanding</button>
+          <button class="tab" data-ftab="payroll">Payroll</button>
+          <button class="tab" data-ftab="grounds">Ground costs</button>
+        </div>
+
+        <div class="ftab" id="ftab-overview">
+          <div id="financeStats" class="stat-row"></div>
+          <div class="finance-charts">
+            <div class="card chart-card"><div class="card-head"><h4>Income vs Expense — last 6 months</h4></div><div id="incomeExpenseChart"></div></div>
+            <div class="card chart-card"><div class="card-head"><h4>This month — where the money goes</h4></div><div id="expenseDonut"></div></div>
+          </div>
+          <div class="card"><div class="card-head"><h4>Monthly P&amp;L (last 6 months)</h4><span class="chip">All amounts in ₹</span></div><div id="pnlTable" class="table-wrap"></div></div>
+        </div>
+
+        <div class="ftab" id="ftab-txns" hidden>
+          <div class="filter-bar">
+            <input id="txnSearch" class="input" placeholder="Search note / category / player…" />
+            <select id="txnTypeFilter" class="input"><option value="">All</option><option value="income">Income</option><option value="expense">Expense</option></select>
+            <select id="txnMonthFilter" class="input"></select>
+          </div>
+          <div id="txnTable" class="table-wrap card"></div>
+        </div>
+
+        <div class="ftab" id="ftab-outstanding" hidden>
+          <div class="card outstanding-head">
+            <div>
+              <h4>Who owes what — this month</h4>
+              <p id="outstandingSummary" class="muted"></p>
+            </div>
+            <button class="btn primary" id="remindAllBtn">📲 Remind all on WhatsApp</button>
+          </div>
+          <div id="outstandingList" class="table-wrap card"></div>
+        </div>
+
+        <div class="ftab" id="ftab-payroll" hidden>
+          <div id="payrollTable" class="table-wrap card"></div>
+        </div>
+
+        <div class="ftab" id="ftab-grounds" hidden>
+          <div id="groundCostTable" class="table-wrap card"></div>
+        </div>
+      </section>
+
+      <!-- ───────── MATCHES ───────── -->
+      <section class="view" id="view-matches" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Matches</h3><p>Schedule, line-up builder, match day result &amp; results archive.</p></div>
+          <button class="btn primary" id="addMatchBtn">+ Schedule match</button>
+        </div>
+        <div class="tabs" id="matchTabs">
+          <button class="tab active" data-mtab="upcoming">Upcoming</button>
+          <button class="tab" data-mtab="results">Results archive</button>
+        </div>
+        <div id="matchesUpcoming" class="match-list"></div>
+        <div id="matchesResults" class="match-list" hidden></div>
+      </section>
+
+      <!-- ───────── TOURNAMENTS / HONOURS ───────── -->
+      <section class="view" id="view-tournaments" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Tournaments &amp; Honours Board</h3><p>Auto-built from recorded wins — the wall every player dreams of.</p></div>
+          <div class="head-actions">
+            <button class="btn ghost" id="copyHonoursBtn">📋 Copy for website</button>
+            <button class="btn primary" id="addTournamentBtn">+ Add result</button>
+          </div>
+        </div>
+        <div id="honourStats" class="stat-row"></div>
+        <div class="honours-grid">
+          <div class="card honours-board"><div class="card-head"><h4>🏆 Honours Board</h4></div><div id="honoursBoard"></div></div>
+          <div class="card"><div class="card-head"><h4>Medal table</h4></div><div id="medalTable"></div></div>
+        </div>
+        <div class="card"><div class="card-head"><h4>Individual awards</h4></div><div id="individualAwards" class="awards-grid"></div></div>
+      </section>
+
+      <!-- ───────── INVENTORY ───────── -->
+      <section class="view" id="view-inventory" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Kit &amp; Equipment</h3><p>Stock by size, issue / return log, low-stock alerts, vendor history.</p></div>
+          <button class="btn primary" id="addInventoryBtn">+ Add item</button>
+        </div>
+        <div id="lowStockBanner"></div>
+        <div id="inventoryGrid" class="card-grid"></div>
+      </section>
+
+      <!-- ───────── MATERIALS ───────── -->
+      <section class="view" id="view-materials" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Study Materials &amp; Drills</h3><p>Tagged drill library — assign to batches or players.</p></div>
+          <button class="btn primary" id="addMaterialBtn">+ Add drill / material</button>
+        </div>
+        <div class="filter-bar">
+          <input id="materialSearch" class="input" placeholder="Search drill…" />
+          <select id="materialSkillFilter" class="input"><option value="">All skills</option><option>Dribbling</option><option>Passing</option><option>Shooting</option><option>Defending</option><option>Fitness</option><option>Goalkeeping</option><option>Tactics</option></select>
+        </div>
+        <div id="materialsGrid" class="card-grid"></div>
+      </section>
+
+      <!-- ───────── ASSESSMENTS ───────── -->
+      <section class="view" id="view-assessments" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Tests &amp; Assessments</h3><p>Fitness tests, skill ratings, match ratings and printable report cards.</p></div>
+          <button class="btn primary" id="addAssessmentBtn">+ Log test</button>
+        </div>
+        <div class="assess-layout">
+          <div class="card assess-picker">
+            <div class="card-head"><h4>Player</h4></div>
+            <select id="assessPlayer" class="input"></select>
+            <div id="assessPlayerCard" class="assess-player-card"></div>
+            <button class="btn primary block" id="printReportCardBtn">🖨 Print report card</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><h4>Skill radar</h4><span class="chip" id="assessUpdated"></span></div>
+            <div id="skillRadar" class="radar-wrap"></div>
+            <div class="card-head" style="margin-top:18px"><h4>Rating history</h4></div>
+            <div id="assessmentHistory" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── COMMUNICATE ───────── -->
+      <section class="view" id="view-communicate" role="tabpanel">
+        <div class="view-head">
+          <div class="view-head-tx"><h3>Communication Hub</h3><p>Announcements, WhatsApp bridge &amp; emergency broadcasts.</p></div>
+        </div>
+        <div class="comm-layout">
+          <div class="card compose-card">
+            <div class="card-head"><h4>Compose announcement</h4></div>
+            <label class="fld">Audience
+              <select id="announceAudience" class="input"><option value="all">All parents &amp; players</option></select>
+            </label>
+            <label class="fld">Message
+              <textarea id="announceText" class="input" rows="4" placeholder="e.g. Reminder: match vs Chaos XI tomorrow at 7 AM, Alphaloop. Bring shin pads."></textarea>
+            </label>
+            <div class="compose-actions">
+              <button class="btn ghost" id="announceCopyBtn">📋 Copy text</button>
+              <button class="btn primary" id="announceSendBtn">📲 Send on WhatsApp</button>
+            </div>
+            <div class="wa-templates" id="waTemplates"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h4>Recent announcements</h4></div>
+            <div id="announcementLog" class="announcement-log"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── PARENT: MY FEES ───────── -->
+      <section class="view" id="view-myfees" role="tabpanel">
+        <div class="view-head"><div class="view-head-tx"><h3>Fees &amp; Payments</h3><p>Every payment and receipt for your child.</p></div></div>
+        <div id="myFeeStats" class="stat-row"></div>
+        <div id="myFeeTable" class="table-wrap card"></div>
+        <div class="card notice-card"><p>Pay by UPI to <strong id="parentUpi"></strong> or at the venue. Receipts are issued instantly — ask the front desk to print one after you pay.</p></div>
+      </section>
+
+    </div><!-- /views -->
+  </main>
+
+  <!-- Mobile bottom nav -->
+  <nav id="bottomNav" class="bottom-nav" aria-label="Quick navigation"></nav>
+</div><!-- /appShell -->
+
+<!-- ══════════ MODAL / TOAST / PRINT ══════════ -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-scrim" data-close-modal></div>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn" data-close-modal aria-label="Close">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="printArea" class="print-area" aria-hidden="true"></div>
+
+<script src="js/seed.js"></script>
+<script src="js/app.js"></script>
+<script src="js/views-a.js"></script>
+<script src="js/views-b.js"></script>
+<script src="js/views-c.js"></script>
+</body>
+</html>
