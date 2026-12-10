@@ -418,6 +418,14 @@ def main() -> None:
     # manifest
     write_manifest(dest_map)
 
+    # Android TWA: Digital Asset Links — lets the installed app hide the Chrome address bar
+    assetlinks = ROOT / ".well-known" / "assetlinks.json"
+    if assetlinks.exists():
+        dst = DIST / ".well-known"
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(assetlinks, dst / "assetlinks.json")
+        print(".well-known/assetlinks.json copied -> dist/.well-known/")
+
     # Kaizen United Club Manager app — copied verbatim so it deploys at /app/
     app_src = ROOT / "app"
     if app_src.exists():

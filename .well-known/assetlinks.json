@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.kufc.twa",
+        "sha256_cert_fingerprints": ["72:14:48:8D:BC:C5:F4:B5:FF:F1:EC:5F:3F:62:E5:AA:37:8A:A9:46:FF:D7:37:26:75:A4:30:B0:0B:2F:0D:AE"]
+      }
+    }]
