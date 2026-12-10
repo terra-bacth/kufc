@@ -298,6 +298,16 @@
   if (filmPrev) filmPrev.addEventListener('click', function () { setFilm(filmIndex - 1, true); });
   if (filmNext) filmNext.addEventListener('click', function () { setFilm(filmIndex + 1, true); });
 
+  // Keyboard arrow navigation for film carousel (left/right).
+  if (clubFilm) {
+    clubFilm.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setFilm(filmIndex - 1, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setFilm(filmIndex + 1, true); }
+    });
+    clubFilm.setAttribute('tabindex', '0');
+    clubFilm.setAttribute('aria-label', 'Highlight film — use left/right arrows to navigate');
+  }
+
   if (clubFilm && filmPlaylist.length > 1) {
     clubFilm.addEventListener('ended', function () {
       setFilm(filmIndex + 1, true);
@@ -482,14 +492,17 @@
   if (mRotators.length && !reduce) {
     mRotators.forEach(function (media, mediaIndex) {
       var slides = Array.prototype.slice.call(media.querySelectorAll('.mvisual__slide'));
-      var dots = Array.prototype.slice.call(media.querySelectorAll('.mvisual__dots span'));
+      var dots = Array.prototype.slice.call(media.querySelectorAll('.mvisual__dots button'));
       if (slides.length < 2) return;
       var idx = 0;
       var timer = null;
 
       function show(next) {
         slides.forEach(function (s, i) { s.classList.toggle('is-active', i === next); });
-        dots.forEach(function (d, i) { d.classList.toggle('is-active', i === next); });
+        dots.forEach(function (d, i) {
+          d.classList.toggle('is-active', i === next);
+          d.setAttribute('aria-selected', i === next ? 'true' : 'false');
+        });
         idx = next;
       }
 
@@ -506,6 +519,31 @@
           timer = null;
         }
       }
+
+      // Dot buttons: click to jump to a slide, pause auto-rotation.
+      dots.forEach(function (d, i) {
+        d.addEventListener('click', function () {
+          stop();
+          show(i);
+        });
+        d.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            var step = e.key === 'ArrowRight' ? 1 : -1;
+            stop();
+            show((idx + step + slides.length) % slides.length);
+          }
+        });
+      });
+
+      // Pause rotation on hover/focus (respect reduced motion).
+      media.addEventListener('pointerenter', stop);
+      media.addEventListener('pointerleave', function () {
+        if (!document.hidden) start();
+      });
+      media.addEventListener('mouseleave', function () {
+        if (!document.hidden) start();
+      });
 
       // Start when visible, pause when off-screen/hidden.
       if ('IntersectionObserver' in window) {
@@ -579,18 +617,46 @@
   var lightboxImg = document.getElementById('lightboxImg');
   var lightboxCap = document.getElementById('lightboxCap');
   var lightboxClose = document.getElementById('lightboxClose');
+  var lightboxPrev = document.getElementById('lightboxPrev');
+  var lightboxNext = document.getElementById('lightboxNext');
+  var lightboxCount = document.getElementById('lightboxCount');
   var lastFocus = null;
+  var lightboxItems = [];
+  var lightboxIndex = -1;
+
+  function buildLightboxList() {
+    lightboxItems = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]')).map(function (el) {
+      return { src: el.getAttribute('data-lightbox'), alt: el.getAttribute('data-lightbox-alt') || '' };
+    });
+  }
+  buildLightboxList();
+
+  function updateLightboxUI() {
+    if (lightboxCount) {
+      lightboxCount.textContent = lightboxItems.length
+        ? (lightboxIndex + 1) + ' / ' + lightboxItems.length
+        : '';
+    }
+    if (lightboxPrev) lightboxPrev.disabled = lightboxItems.length <= 1;
+    if (lightboxNext) lightboxNext.disabled = lightboxItems.length <= 1;
+  }
 
   function openLightbox(src, alt) {
     if (!lightbox || !lightboxImg) return;
     lastFocus = document.activeElement;
-    lightboxImg.src = src;
-    lightboxImg.alt = alt || '';
-    if (lightboxCap) lightboxCap.textContent = alt || '';
+    lightboxIndex = lightboxItems.findIndex(function (item) { return item.src === src; });
+    if (lightboxIndex < 0) lightboxIndex = 0;
+    var item = lightboxItems[lightboxIndex] || { src: src, alt: alt || '' };
+    lightboxImg.src = item.src;
+    lightboxImg.alt = item.alt;
+    if (lightboxCap) lightboxCap.textContent = item.alt;
     lightbox.classList.add('open');
     lightbox.setAttribute('aria-hidden', 'false');
     body.classList.add('is-locked');
+    updateLightboxUI();
     if (lightboxClose) lightboxClose.focus();
+    // trap focus inside lightbox
+    trapFocus(lightbox);
   }
   function closeLightbox() {
     if (!lightbox) return;
@@ -599,6 +665,45 @@
     body.classList.remove('is-locked');
     if (lightboxImg) lightboxImg.src = '';
     if (lastFocus && lastFocus.focus) lastFocus.focus();
+    lightboxIndex = -1;
+  }
+
+  function goLightbox(step) {
+    if (!lightboxItems.length) return;
+    lightboxIndex = (lightboxIndex + step + lightboxItems.length) % lightboxItems.length;
+    var item = lightboxItems[lightboxIndex];
+    lightboxImg.src = item.src;
+    lightboxImg.alt = item.alt;
+    if (lightboxCap) lightboxCap.textContent = item.alt;
+    updateLightboxUI();
+    lightboxImg.focus();
+  }
+
+  // Focus trap: cycle Tab within the lightbox (close → prev → next → close…)
+  function trapFocus(el) {
+    var focusables = Array.prototype.slice.call(el.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-"])'
+    ));
+    if (!focusables.length) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    function handler(e) {
+      if (!lightbox || !lightbox.classList.contains('open')) return;
+      if (e.key !== 'Tab') return;
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    }
+    el._focusTrapHandler = handler;
+    el.addEventListener('keydown', handler);
+  }
+  function untrapFocus(el) {
+    if (el && el._focusTrapHandler) {
+      el.removeEventListener('keydown', el._focusTrapHandler);
+      el._focusTrapHandler = null;
+    }
   }
 
   Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]')).forEach(function (el) {
@@ -607,13 +712,18 @@
     });
   });
   if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
+  if (lightboxPrev) lightboxPrev.addEventListener('click', function () { goLightbox(-1); });
+  if (lightboxNext) lightboxNext.addEventListener('click', function () { goLightbox(1); });
   if (lightbox) {
     lightbox.addEventListener('click', function (e) {
       if (e.target === lightbox) closeLightbox();
     });
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && lightbox && lightbox.classList.contains('open')) closeLightbox();
+    if (!lightbox || !lightbox.classList.contains('open')) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); goLightbox(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); goLightbox(1); }
   });
 
   /* ---------- 13. WhatsApp links ---------- */
