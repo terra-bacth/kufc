@@ -1783,12 +1783,6 @@ blockquote.cq em { font-style: normal; color: var(--gold); }
   color: var(--cream);
   font-weight: 600;
 }
-.branch__addr {
-  color: #c6bab5;
-  font-size: 0.82rem;
-  line-height: 1.5;
-  font-style: normal;
-}
 .branch__map {
   display: inline-block;
   margin-top: 0.2rem;
