@@ -51,8 +51,6 @@ IMAGES = {
     "CREST": "crest.png",
     "COACH_JERRY": "coach-jerry.jpg",
     "COACH_AVISHKAR": "coach-avishkar.jpg",
-    "KIT_JERSEY": "kit-jersey.jpg",
-    "PLAYER_SPOTLIGHT": "player-spotlight.jpg",
     "HERO": "hero-action.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
@@ -80,9 +78,6 @@ VIDEOS = {
     # VID_HIGHLIGHT_DECATHLON compressed with FFmpeg (12s, 480p, CRF 32) —
     # down from 6.6 MB to ~837 KB. preload="none" so it only downloads on play.
     "VID_HIGHLIGHT_DECATHLON": "decathlon-highlight.mp4",
-    # VID_REEL: placeholder for Instagram reel-style vertical video.
-    # Drop a 15s vertical mp4 at assets/video/reel-highlight.mp4 and rebuild.
-    "VID_REEL": "reel-highlight.mp4",
 }
 
 IG_IMAGES = {
