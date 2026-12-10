@@ -35,6 +35,8 @@ IMAGES = {
     "CREST": "crest.png",
     "COACH_JERRY": "coach-jerry.jpg",
     "COACH_AVISHKAR": "coach-avishkar.jpg",
+    "KIT_JERSEY": "kit-jersey.jpg",
+    "PLAYER_SPOTLIGHT": "player-spotlight.jpg",
     "HERO": "hero-action.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
@@ -70,6 +72,9 @@ VIDEOS = {
     # FFmpeg (12s, 480p, CRF 32) — down from 6.6 MB to ~837 KB. It only
     # downloads when the visitor presses play (preload="none").
     "VID_HIGHLIGHT_DECATHLON": ("decathlon-highlight.mp4", "video/mp4"),
+    # VID_REEL: placeholder for Instagram reel-style vertical video.
+    # Drop a 15s vertical mp4 at assets/video/reel-highlight.mp4 and rebuild.
+    "VID_REEL": ("reel-highlight.mp4", "video/mp4"),
 }
 
 def discover_epl_videos():
@@ -174,7 +179,7 @@ def main() -> None:
         if not p.exists():
             p = ROOT / "assets" / "ig" / name
         if not p.exists():
-            print("! missing video:", name)
+            print("! missing video:", name, "- token left as placeholder, add assets/video/%s" % name)
             continue
         if token == "VID_HIGHLIGHT_DECATHLON":
             # External reference: keeps the single-file light. The video only
@@ -188,6 +193,11 @@ def main() -> None:
             uri = data_uri(p, mime)
             html = html.replace("__%s__" % token, uri)
             script = script.replace("__%s__" % token, uri)
+
+    # Replace any remaining video tokens with placeholder so build doesn't fail
+    for token in VIDEOS:
+        html = html.replace("__%s__" % token, "#")
+        script = script.replace("__%s__" % token, "#")
 
     # EPL highlight videos (dropped into assets/video/ or assets/ig/).
     epl_videos = discover_epl_videos()
