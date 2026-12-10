@@ -352,7 +352,7 @@ function printProfitAndLoss() {
 function boot() {
   db = loadDB();
   session = loadSession();
-  startCloudSync();   // no-op until firebase-init.js signs in; the 'kufc:cloud-ready' event starts it then
+  startCloudSync();   // no-op until a member is signed in; sync starts after access is verified
 
   // one global click delegate for everything with data-action / data-nav / data-close-modal
   document.addEventListener('click', (e) => {
@@ -563,7 +563,7 @@ function initAuth() {
   const { auth, authFns, fs, firestore } = window.KUFC_CLOUD;
   setSyncChip('off');
   authFns.onAuthStateChanged(auth, async (user) => {
-    if (!user) { session = null; clearSession(); setSyncChip('off'); showAuth(pendingAuthNotice || undefined); pendingAuthNotice = null; return; }
+    if (!user) { session = null; clearSession(); if (typeof stopCloudSync === 'function') stopCloudSync(); setSyncChip('off'); showAuth(pendingAuthNotice || undefined); pendingAuthNotice = null; return; }
     const email = (user.email || '').toLowerCase();
     try {
       const snap = await fs.getDoc(fs.doc(firestore, 'members', email));

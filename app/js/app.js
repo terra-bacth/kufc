@@ -91,7 +91,7 @@ function queueRender() {
   renderAll();
 }
 function startCloudSync() {
-  if (cloudStarted || !window.KUFC_CLOUD) return;   // retry happens on 'kufc:cloud-ready'
+  if (cloudStarted || !window.KUFC_CLOUD || !session) return;   // only after sign-in — Firestore rules reject anonymous reads
   cloudStarted = true;
   const { fs, firestore } = window.KUFC_CLOUD;
   const ref = fs.doc(firestore, ...CLOUD_DOC);
@@ -126,7 +126,11 @@ function startCloudSync() {
     toast('Cloud connection lost — working offline');
   });
 }
-window.addEventListener('kufc:cloud-ready', startCloudSync);
+function stopCloudSync() {
+  try { if (cloudUnsub) cloudUnsub(); } catch (e) {}
+  cloudUnsub = null; cloudStarted = false; cloudReady = false; clearTimeout(cloudPushTimer);
+}
+window.addEventListener('kufc:cloud-ready', () => { if (session) startCloudSync(); });
 window.addEventListener('kufc:cloud-unavailable', () => toast('⚠️ Offline mode — data stays on this device'));
 
 function resetDemo() {
