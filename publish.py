@@ -49,6 +49,7 @@ SITE_URL = "https://kufc.onrender.com/"  # public URL, used for canonical + link
 # token -> source file in assets/img  (used in HTML <img src=...>)
 IMAGES = {
     "CREST": "crest.png",
+    "COACH_JERRY": "coach-jerry.jpg",
     "HERO": "hero-action.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",

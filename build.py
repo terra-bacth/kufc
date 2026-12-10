@@ -33,6 +33,7 @@ FONT_CSS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400..900"
 
 IMAGES = {
     "CREST": "crest.png",
+    "COACH_JERRY": "coach-jerry.jpg",
     "HERO": "hero-action.jpg",
     "TEAM_CRUSADERS": "team-crusaders.jpg",
     "TEAM_ELITE5S": "team-elite5s.jpg",
