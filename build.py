@@ -3,9 +3,13 @@
 Build a single, self-contained index.html for Kaizen United FC.
 
 Everything ships inside one file: fonts (latin subsets of Archivo + Inter,
-base64 woff2), every photo as a data URI, both videos as base64 data URIs,
-plus the CSS and JS. Open it by double-clicking — no server, no CDN, no
-network access required.
+base64 woff2), every photo as a data URI, the hero video (kaizen-clip.mp4)
+as a base64 data URI, plus the CSS and JS. The club-film / decathlon
+highlight video is referenced externally (assets/ig/...) so it only
+downloads when the visitor presses play — the single-file stays ~1 MB
+instead of ~15 MB. Open it by double-clicking from the repo root — no
+server, no CDN, no network access required (the external video still needs
+the assets/ folder alongside).
 
 Run:  python3 build.py
 Out:  site/index.html  +  kaizen-united-fc.html
@@ -57,8 +61,11 @@ IG_IMAGES = {
     "SUNDAY_SQUAD": "2025-06-08-sunday-league-runnersup__0.jpg",
 }
 VIDEOS = {
+    # VID_FULL (club-film.mp4) removed: unused in source.
     "VID_CLIP": ("kaizen-clip.mp4", "video/mp4"),
-    "VID_FULL": ("club-film.mp4", "video/mp4"),
+    # VID_HIGHLIGHT_DECATHLON is referenced externally (not base64) so the
+    # single-file stays light (~1 MB instead of ~15 MB). It only downloads
+    # when the visitor presses play (preload="none").
     "VID_HIGHLIGHT_DECATHLON": ("2026-09-10-decathlon__vid0.mp4", "video/mp4"),
 }
 
@@ -166,10 +173,18 @@ def main() -> None:
         if not p.exists():
             print("! missing video:", name)
             continue
-        total += p.stat().st_size
-        uri = data_uri(p, mime)
-        html = html.replace("__%s__" % token, uri)
-        script = script.replace("__%s__" % token, uri)
+        if token == "VID_HIGHLIGHT_DECATHLON":
+            # External reference: keeps the single-file light. The video only
+            # downloads when the visitor presses play (preload="none").
+            ext = p.relative_to(ROOT).as_posix()
+            html = html.replace("__%s__" % token, ext)
+            script = script.replace("__%s__" % token, ext)
+            print("video (external): %s  %.1f KB" % (ext, p.stat().st_size / 1024))
+        else:
+            total += p.stat().st_size
+            uri = data_uri(p, mime)
+            html = html.replace("__%s__" % token, uri)
+            script = script.replace("__%s__" % token, uri)
 
     # EPL highlight videos (dropped into assets/video/ or assets/ig/).
     epl_videos = discover_epl_videos()

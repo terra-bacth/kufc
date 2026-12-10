@@ -1,34 +1,52 @@
 #!/usr/bin/env python3
 """
-Publishbuild: build the site into the `repo/` folder for GitHub + GitHub Pages.
+Publish build: build the site into `dist/` for static hosting.
 
-Produces TWO versions from the same sources:
+Produces a fast, cacheable split-asset site from `src/` + `assets/`:
 
-  repo/
-    index.html            <- fast version: separate CSS/JS/images, cacheable
-    assets/...            <- images, videos, fonts
-    kaizen-united-fc.html <- the single-file version (share by email / WhatsApp)
+  dist/
+    index.html            <- HTML with relative asset paths (cacheable shell)
+    assets/
+      img/                <- images (copied verbatim)
+      video/              <- videos (copied verbatim; preload="none" so not in HTML)
+      css/
+        styles.css        <- CSS, @font-face points to ../fonts/
+      js/
+        app.js            <- JS
+      fonts/              <- woff2 font files (Archivo, Inter)
+    favicon.ico
+    apple-touch-icon.png
+    assets/img/og-cover.jpg
+    robots.txt
+    sitemap.xml
+    .nojekyll
+    asset-manifest.json   <- token -> output path map
+    kaizen-united-fc.html <- single-file version (for sharing / email / WhatsApp)
 
 Run:  python3 publish.py
+Out:  dist/  (point Render/static host at staticPublishPath: ./dist)
 """
+
 import base64
+import json
 import pathlib
 import re
 import shutil
 import urllib.request
 
-ROOT = pathlib.Path(__file__).parent
+ROOT = pathlib.Path(__file__).parent.resolve()
 SRC = ROOT / "src"
 IMG = ROOT / "assets" / "img"
 VID = ROOT / "assets" / "video"
-REPO = ROOT / "dist"
+DIST = ROOT / "dist"
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/122.0 Safari/537.36")
 FONT_CSS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400..900"
             "&family=Inter:wght@300..700&display=swap")
+SITE_URL = "https://kufc.onrender.com/"  # public URL, used for canonical + link previews
 
-# token -> source file in assets/img
+# token -> source file in assets/img  (used in HTML <img src=...>)
 IMAGES = {
     "CREST": "crest.png",
     "HERO": "hero-action.jpg",
@@ -50,7 +68,22 @@ IMAGES = {
     "POSTER_WAKAD": "poster-wakad.jpg",
     "COMMUNITY": "community.jpg",
 }
-VIDEOS = {"VID_CLIP": "kaizen-clip.mp4", "VID_FULL": "club-film.mp4"}
+
+# token -> source file in assets/video  (used in HTML <source src=...>)
+VIDEOS = {
+    "VID_CLIP": "kaizen-clip.mp4",
+    # VID_FULL (club-film.mp4) removed: unused in source.
+    "VID_HIGHLIGHT_DECATHLON": "2026-09-10-decathlon__vid0.mp4",
+}
+
+IG_IMAGES = {
+    "NTB_5": "2026-08-09-never-the-best__5.jpg",
+    "WAKAD_CELEB": "2025-04-14-wakad-premier-runnersup__1.jpg",
+    "WAKAD_SQUAD": "2025-04-14-wakad-premier-runnersup__0.jpg",
+    "SUNDAY_SQUAD": "2025-06-08-sunday-league-runnersup__0.jpg",
+}
+
+FONT_NAMES = {"Archivo": "archivo-latin.woff2", "Inter": "inter-latin.woff2"}
 
 
 def fetch(url: str) -> bytes:
@@ -59,26 +92,65 @@ def fetch(url: str) -> bytes:
         return r.read()
 
 
-def font_faces() -> str:
-    """Download the woff2 files and emit @font-face rules with unicode-range."""
-    css = fetch(FONT_CSS).decode("utf-8")
+def download_fonts() -> dict:
+    """Download woff2 font files from Google Fonts; fall back to .fontcache/."""
+    dest_map = {}
+    font_dir = DIST / "assets" / "fonts"
+    font_dir.mkdir(parents=True, exist_ok=True)
+    cache = ROOT / ".fontcache"
+
+    try:
+        css = fetch(FONT_CSS).decode("utf-8")
+        for subset, block in re.findall(
+            r"/\*\s*([\w-]+)\s*\*/\s*@font-face\s*\{(.*?)\}", css, re.S
+        ):
+            if subset != "latin":
+                continue
+            fam = re.search(r"font-family:\s*'([^']+)'", block)
+            url = re.search(r"url\((https:[^)]+\.woff2)\)", block)
+            if not fam or not url:
+                continue
+            fam = fam.group(1)
+            if fam not in ("Archivo", "Inter"):
+                continue
+            name = FONT_NAMES[fam]
+            dest = font_dir / name
+            if not dest.exists():
+                try:
+                    dest.write_bytes(fetch(url.group(1)))
+                except Exception:
+                    pass  # fall through to cache
+            if dest.exists():
+                dest_map[fam] = dest
+    except Exception:
+        pass  # offline — use cache below
+
+    # Fall back to cached fonts (build.py populates .fontcache/ on first run)
+    for fam in ("Archivo", "Inter"):
+        if fam in dest_map:
+            continue
+        name = FONT_NAMES[fam]
+        cached = cache / ("%s.woff2" % fam)
+        dest = font_dir / name
+        if cached.exists() and not dest.exists():
+            shutil.copy2(cached, dest)
+        if dest.exists():
+            dest_map[fam] = dest
+
+    if "Archivo" not in dest_map or "Inter" not in dest_map:
+        raise SystemExit("font download failed: %s" % sorted(dest_map.keys()))
+    return dest_map
+
+
+def font_faces_css(dest_map: dict) -> str:
+    """Emit @font-face rules pointing at the font files next to assets/css/."""
     faces = []
-    seen = set()
-    for subset, block in re.findall(r"/\*\s*([\w-]+)\s*\*/\s*@font-face\s*\{(.*?)\}", css, re.S):
-        if subset not in ("latin", "latin-ext"):
-            continue
-        fam = re.search(r"font-family:\s*'([^']+)'", block).group(1)
-        url = re.search(r"url\((https:[^)]+\.woff2)\)", block).group(1)
-        rng = re.search(r"unicode-range:\s*([^;]+);", block).group(1).strip()
-        key = (fam, subset)
-        if key in seen:
-            continue
-        seen.add(key)
-        name = "%s-%s.woff2" % (fam.lower(), subset)
-        dest = REPO / "assets" / "fonts" / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if not dest.exists():
-            dest.write_bytes(fetch(url))
+    for fam in ("Archivo", "Inter"):
+        name = FONT_NAMES[fam]
+        if fam == "Archivo":
+            weight = "400 900"
+        else:
+            weight = "300 700"
         faces.append(
             "@font-face {\n"
             "  font-family: '%s';\n"
@@ -86,161 +158,218 @@ def font_faces() -> str:
             "  font-weight: %s;\n"
             "  font-display: swap;\n"
             "  src: url('../fonts/%s') format('woff2');\n"
-            "  unicode-range: %s;\n"
-            "}" % (fam, "400 900" if fam == "Archivo" else "300 700", name, rng)
+            "}\n" % (fam, weight, name)
         )
     return "\n".join(faces)
 
 
-def strip_inlined(html: str) -> str:
-    """Recover a clean template from the last single-file build."""
-    # remove data URIs that replaced image / video tokens
-    html = re.sub(r'src="data:image/[^"]+"', 'src="__PENDING__"', html)
-    html = re.sub(r'href="data:image/[^"]+"', 'href="__PENDING__"', html)
-    return html
+def copy_media() -> None:
+    """Copy images and videos into dist/assets/."""
+    (DIST / "assets" / "img").mkdir(parents=True, exist_ok=True)
+    (DIST / "assets" / "video").mkdir(parents=True, exist_ok=True)
 
-
-SITE_URL = "https://kufc.onrender.com/"   # ← change if you name the Render service differently
+    for name in IMAGES.values():
+        shutil.copy2(IMG / name, DIST / "assets" / "img" / name)
+    for name in IG_IMAGES.values():
+        src = ROOT / "assets" / "ig" / name
+        if src.exists():
+            shutil.copy2(src, DIST / "assets" / "img" / name)
+        else:
+            print("! missing IG image:", src)
+    for name in VIDEOS.values():
+        # video may live in assets/video/ or assets/ig/
+        p = VID / name
+        if not p.exists():
+            p = ROOT / "assets" / "ig" / name
+        if p.exists():
+            shutil.copy2(p, DIST / "assets" / "video" / name)
+        else:
+            print("! missing video:", name)
 
 
 def brand_files() -> None:
-    """favicon, touch icon and social share cover."""
-    from PIL import Image
+    """favicon, touch icon, social cover, robots, sitemap, nojekyll."""
+    # Copy pre-existing brand assets (favicon.ico, apple-touch-icon.png,
+    # og-cover.jpg are already designed and committed in assets/).
+    for name in ("favicon.ico", "apple-touch-icon.png"):
+        src = ROOT / "assets" / name
+        if src.exists():
+            shutil.copy2(src, DIST / name)
+        else:
+            print("! missing brand file:", src)
 
-    crest = Image.open(IMG / "crest.png").convert("RGBA")
-    # favicon: real multi-size .ico
-    crest.resize((64, 64), Image.LANCZOS).save(REPO / "favicon.ico",
-                                              sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
-    # apple touch icon: crest on maroon, 180x180
-    tile = Image.new("RGB", (180, 180), (123, 1, 0))
-    c = crest.copy()
-    c.thumbnail((150, 150), Image.LANCZOS)
-    tile.paste(c, ((180 - c.width) // 2, (180 - c.height) // 2), c)
-    tile.save(REPO / "apple-touch-icon.png", optimize=True)
-
-    # social cover 1200x630 — designed asset, copied verbatim
     cover_src = ROOT / "assets" / "og-cover.jpg"
     if cover_src.exists():
-        shutil.copy2(cover_src, REPO / "assets" / "img" / "og-cover.jpg")
+        shutil.copy2(cover_src, DIST / "assets" / "img" / "og-cover.jpg")
     else:
-        base = Image.open(IMG / "team-futuresix.jpg").convert("RGB")
-        base.resize((1200, 630), Image.LANCZOS).save(
-            REPO / "assets" / "img" / "og-cover.jpg", "JPEG", quality=82, optimize=True)
+        print("! missing og-cover:", cover_src)
 
-    # robots + sitemap
-    (REPO / "robots.txt").write_text(
-        "User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n" % SITE_URL, encoding="utf-8")
-    (REPO / "sitemap.xml").write_text(
+    (DIST / "robots.txt").write_text(
+        "User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n" % SITE_URL,
+        encoding="utf-8",
+    )
+    (DIST / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         '  <url><loc>%s</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n'
-        '</urlset>\n' % SITE_URL, encoding="utf-8")
-
-    # licence split: code MIT, club content reserved
-    (REPO / "LICENSE").write_text(
-        "MIT License — applies to the code (HTML, CSS, JavaScript, build scripts).\n\n"
-        "Copyright (c) 2026 Kaizen United Football Club\n\n"
-        "Permission is hereby granted, free of charge, to any person obtaining a copy of this\n"
-        "software and associated documentation files (the \"Software\"), to deal in the Software\n"
-        "without restriction, including without limitation the rights to use, copy, modify,\n"
-        "merge, publish, distribute, sublicense, and/or sell copies of the Software, and to\n"
-        "permit persons to whom the Software is furnished to do so, subject to the following\n"
-        "conditions:\n\n"
-        "The above copyright notice and this permission notice shall be included in all copies\n"
-        "or substantial portions of the Software.\n\n"
-        "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,\n"
-        "INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\n"
-        "PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT\n"
-        "HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF\n"
-        "CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE\n"
-        "OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n"
-        "---\n\n"
-        "EXCEPTION: the photographs, videos, club crest and Kaizen United FC name and marks\n"
-        "in assets/ are the property of Kaizen United Football Club and are NOT covered by the\n"
-        "MIT licence above. They may not be reused for other projects without permission.\n"
-        "Bundled fonts (Archivo, Inter) are licensed under the SIL Open Font License 1.1 —\n"
-        "see assets/fonts/OFL-*.txt.\n", encoding="utf-8")
+        "</urlset>\n" % SITE_URL,
+        encoding="utf-8",
+    )
+    (DIST / ".nojekyll").write_text("", encoding="utf-8")
 
 
-def main() -> None:
-    REPO.mkdir(exist_ok=True)
-    (REPO / "assets" / "img").mkdir(parents=True, exist_ok=True)
-    (REPO / "assets" / "video").mkdir(parents=True, exist_ok=True)
-    (REPO / "assets" / "css").mkdir(parents=True, exist_ok=True)
-    (REPO / "assets" / "js").mkdir(parents=True, exist_ok=True)
+def minify_html(html: str) -> str:
+    html = re.sub(r"<!--[\s\S]*?-->", "", html)
+    html = re.sub(r"[ \t]+", " ", html)
+    html = re.sub(r">\s+<", "><", html)
+    html = re.sub(r"\n\s*", "", html)
+    return html.strip()
 
-    # ---- media ----
-    for name in IMAGES.values():
-        shutil.copy2(IMG / name, REPO / "assets" / "img" / name)
-    for name in VIDEOS.values():
-        shutil.copy2(VID / name, REPO / "assets" / "video" / name)
-    # keep a webp-ish poster for the hero (same jpg, no work needed)
 
-    # ---- css with font faces ----
-    style = (SRC / "styles.css").read_text(encoding="utf-8")
-    # remove the two placeholder @font-face blocks (they hold base64 tokens)
-    style = re.sub(r"@font-face\s*\{[^}]*__FONT_[A-Z]+__[^}]*\}\s*", "", style)
-    faces = font_faces()
-    style = faces + "\n\n" + style
+def minify_css(css: str) -> str:
+    css = re.sub(r"/\*[\s\S]*?\*/", "", css)
+    css = re.sub(r"\s+", " ", css)
+    css = css.replace("; ", ";").replace(": ", ":").replace("{ ", "{").replace(" }", "}")
+    return css.strip()
 
-    # css references the hero image too (relative to assets/css/)
-    style = style.replace("url(__IMG_HERO__)", "url('../img/hero-action.jpg')")
-    if re.search(r"__[A-Z_]+__", style):
-        raise SystemExit("unreplaced token in styles.css: %s"
-                         % set(re.findall(r"__[A-Z_]+__", style)))
 
-    # ---- html: swap tokens for real paths, then un-inline media ----
+def minify_js(js: str) -> str:
+    # strip line comments, but NOT // inside URLs (e.g. https://)
+    out = []
+    for line in js.split("\n"):
+        out.append(re.sub(r"(?<!:)//[^\n]*", "", line))
+    js = "\n".join(out)
+    js = re.sub(r"/\*[\s\S]*?\*/", "", js)
+    js = re.sub(r"\s+", " ", js)
+    return js.strip()
+
+
+def build_html(style_path: str, script_path: str, minify: bool) -> str:
     html = (SRC / "index.template.html").read_text(encoding="utf-8")
+
     for token, name in IMAGES.items():
         html = html.replace('src="__IMG_%s__"' % token, 'src="assets/img/%s"' % name)
         html = html.replace('href="__IMG_%s__"' % token, 'href="assets/img/%s"' % name)
         html = html.replace("__IMG_%s__" % token, "assets/img/%s" % name)
+    for token, name in IG_IMAGES.items():
+        html = html.replace("__IMG_%s__" % token, "assets/img/%s" % name)
     for token, name in VIDEOS.items():
         html = html.replace("__%s__" % token, "assets/video/%s" % name)
-    html = strip_inlined(html)
+
+    html = html.replace(
+        "<style>\n__STYLE__\n</style>",
+        '<link rel="stylesheet" href="%s">' % style_path,
+    )
+    html = html.replace(
+        "<script>\n__SCRIPT__\n</script>",
+        '<script src="%s" defer></script>' % script_path,
+    )
     html = html.replace("__SITE_URL__", SITE_URL)
-    html = re.sub(r"<style>\s*__STYLE__\s*</style>",
-                  '<link rel="stylesheet" href="assets/css/styles.css">', html)
-    html = html.replace("<script>\n__SCRIPT__\n</script>", '<script src="assets/js/app.js" defer></script>')
 
-    (REPO / "assets" / "css" / "styles.css").write_text(style, encoding="utf-8")
-    (REPO / "assets" / "js" / "app.js").write_text(
-        (SRC / "app.js").read_text(encoding="utf-8"), encoding="utf-8")
-    (REPO / "index.html").write_text(html, encoding="utf-8")
+    # strip_inlined: recover any data URIs that might have leaked from a prior build
+    html = re.sub(r'src="data:image/[^"]+"', 'src="__PENDING__"', html)
+    html = re.sub(r'href="data:image/[^"]+"', 'href="__PENDING__"', html)
 
-    # ---- single-file version (unchanged pipeline) ----
-    if not (ROOT / "kaizen-united-fc.html").exists():
-        import subprocess
-        subprocess.run(["python3", str(ROOT / "build.py")], check=True)
-    single = (ROOT / "kaizen-united-fc.html").read_text(encoding="utf-8")
-    (REPO / "kaizen-united-fc.html").write_text(single, encoding="utf-8")
+    leftover = set(re.findall(r"__[A-Z_]+__", html))
+    if leftover:
+        raise SystemExit("unreplaced tokens in HTML: %s" % leftover)
 
-    # ---- fonts licence ----
-    lic = REPO / "assets" / "fonts"
-    for fam, url in (
-        ("OFL-Archivo.txt", "https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/OFL.txt"),
-        ("OFL-Inter.txt", "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt"),
-    ):
-        dest = lic / fam
-        if not dest.exists():
-            try:
-                dest.write_bytes(fetch(url))
-            except Exception:
-                dest.write_text("Archivo / Inter are licensed under the SIL Open Font License 1.1 "
-                                "(https://openfontlicense.org).", encoding="utf-8")
+    if minify:
+        html = minify_html(html)
+    return html
 
-    # ---- brand files (favicon, icons, cover, robots, sitemap, licence) ----
+
+def build_css(dest_map: dict, minify: bool) -> str:
+    style = (SRC / "styles.css").read_text(encoding="utf-8")
+    # remove the two placeholder @font-face blocks (they held base64 tokens)
+    style = re.sub(
+        r"@font-face\s*\{[^}]*__FONT_[A-Z]+__[^}]*\}\s*", "", style
+    )
+    style = font_faces_css(dest_map) + "\n\n" + style
+    style = style.replace("url(__IMG_SUNDAY_SQUAD__)", "url('../img/sunday-squad.jpg')")
+    leftover = set(re.findall(r"__[A-Z_]+__", style))
+    if leftover:
+        raise SystemExit("unreplaced tokens in CSS: %s" % leftover)
+    if minify:
+        style = minify_css(style)
+    return style
+
+
+def build_js(minify: bool) -> str:
+    script = (SRC / "app.js").read_text(encoding="utf-8")
+    # EPL playlist: no external EPL files in this build, so leave the placeholder empty.
+    # The default-src fallback in app.js handles the single decathlon video.
+    script = script.replace("/*__EPL_PLAYLIST__*/", "")
+    leftover = set(re.findall(r"__[A-Z_]+__", script))
+    if leftover:
+        raise SystemExit("unreplaced tokens in JS: %s" % leftover)
+    if minify:
+        script = minify_js(script)
+    return script
+
+
+def write_manifest(dest_map: dict) -> None:
+    manifest = {
+        "site_url": SITE_URL,
+        "fonts": {fam: str(p.relative_to(DIST)) for fam, p in dest_map.items()},
+        "images": {tok: "assets/img/%s" % name for tok, name in IMAGES.items()},
+        "ig_images": {tok: "assets/img/%s" % name for tok, name in IG_IMAGES.items()},
+        "videos": {tok: "assets/video/%s" % name for tok, name in VIDEOS.items()},
+        "css": "assets/css/styles.css",
+        "js": "assets/js/app.js",
+    }
+    (DIST / "asset-manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+
+
+def main() -> None:
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    DIST.mkdir(parents=True)
+
+    # fonts
+    dest_map = download_fonts()
+
+    # media
+    copy_media()
+
+    # css
+    css = build_css(dest_map, minify=True)
+    (DIST / "assets" / "css").mkdir(parents=True, exist_ok=True)
+    (DIST / "assets" / "css" / "styles.css").write_text(css, encoding="utf-8")
+
+    # js
+    js = build_js(minify=True)
+    (DIST / "assets" / "js").mkdir(parents=True, exist_ok=True)
+    (DIST / "assets" / "js" / "app.js").write_text(js, encoding="utf-8")
+
+    # html
+    html = build_html("assets/css/styles.css", "assets/js/app.js", minify=True)
+    (DIST / "index.html").write_text(html, encoding="utf-8")
+
+    # brand files
     brand_files()
 
-    # ---- extras ----
-    (REPO / ".nojekyll").write_text("", encoding="utf-8")   # disable Jekyll on Pages
-    shutil.copy2(ROOT / "README.md", REPO / "README.md")
+    # README copy
+    shutil.copy2(ROOT / "README.md", DIST / "README.md")
 
-    size = sum(f.stat().st_size for f in REPO.rglob("*") if f.is_file())
-    print("repo/ built: %.1f MB" % (size / 1048576))
-    for f in sorted(REPO.rglob("*")):
+    # manifest
+    write_manifest(dest_map)
+
+    # single-file version (for sharing) — delegate to build.py
+    single_src = ROOT / "kaizen-united-fc.html"
+    if not single_src.exists():
+        import subprocess
+        subprocess.run(["python3", str(ROOT / "build.py")], check=True)
+    single = single_src.read_text(encoding="utf-8")
+    (DIST / "kaizen-united-fc.html").write_text(single, encoding="utf-8")
+
+    size = sum(f.stat().st_size for f in DIST.rglob("*") if f.is_file())
+    print("dist/ built: %.1f MB" % (size / 1048576))
+    for f in sorted(DIST.rglob("*")):
         if f.is_file():
-            print("  %-40s %6.1f KB" % (f.relative_to(REPO), f.stat().st_size / 1024))
+            print("  %-45s %6.1f KB" % (f.relative_to(DIST), f.stat().st_size / 1024))
 
 
 if __name__ == "__main__":
