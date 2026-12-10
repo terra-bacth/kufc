@@ -64,9 +64,10 @@ VIDEOS = {
     # VID_FULL (club-film.mp4) removed: unused in source.
     "VID_CLIP": ("kaizen-clip.mp4", "video/mp4"),
     # VID_HIGHLIGHT_DECATHLON is referenced externally (not base64) so the
-    # single-file stays light (~1 MB instead of ~15 MB). It only downloads
-    # when the visitor presses play (preload="none").
-    "VID_HIGHLIGHT_DECATHLON": ("2026-09-10-decathlon__vid0.mp4", "video/mp4"),
+    # single-file stays light (~1 MB instead of ~15 MB). Compressed with
+    # FFmpeg (12s, 480p, CRF 32) — down from 6.6 MB to ~837 KB. It only
+    # downloads when the visitor presses play (preload="none").
+    "VID_HIGHLIGHT_DECATHLON": ("decathlon-highlight.mp4", "video/mp4"),
 }
 
 def discover_epl_videos():

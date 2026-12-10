@@ -73,7 +73,9 @@ IMAGES = {
 VIDEOS = {
     "VID_CLIP": "kaizen-clip.mp4",
     # VID_FULL (club-film.mp4) removed: unused in source.
-    "VID_HIGHLIGHT_DECATHLON": "2026-09-10-decathlon__vid0.mp4",
+    # VID_HIGHLIGHT_DECATHLON compressed with FFmpeg (12s, 480p, CRF 32) —
+    # down from 6.6 MB to ~837 KB. preload="none" so it only downloads on play.
+    "VID_HIGHLIGHT_DECATHLON": "decathlon-highlight.mp4",
 }
 
 IG_IMAGES = {
@@ -187,6 +189,51 @@ def copy_media() -> None:
             print("! missing video:", name)
 
 
+def convert_images_to_webp() -> dict:
+    """Convert copied JPG/PNG images to WebP for smaller, cacheable assets.
+
+    Returns {token: webp_filename} for tokens whose WebP conversion succeeded.
+    Original files are kept as-is (harmless if unreferenced).
+    """
+    import subprocess
+
+    webp_map = {}
+    img_dir = DIST / "assets" / "img"
+    all_names = dict(IMAGES)
+    all_names.update(IG_IMAGES)
+    # also include og-cover if present
+    oc = img_dir / "og-cover.jpg"
+    if oc.exists():
+        all_names["OG_COVER"] = "og-cover.jpg"
+
+    for token, name in all_names.items():
+        src = img_dir / name
+        if not src.exists():
+            continue
+        if src.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+            continue
+        webp_name = name.rsplit(".", 1)[0] + ".webp"
+        dest = img_dir / webp_name
+        if dest.exists():
+            webp_map[token] = webp_name
+            continue
+        try:
+            subprocess.run(
+                ["convert", str(src), "-quality", "82", str(dest)],
+                check=True,
+                capture_output=True,
+            )
+            # Only keep the WebP if it's actually smaller than the source.
+            # Some already-compressed JPGs can inflate as WebP.
+            if dest.exists() and dest.stat().st_size < src.stat().st_size:
+                webp_map[token] = webp_name
+            else:
+                dest.unlink(missing_ok=True)
+        except Exception:
+            print("! webp conversion failed:", name)
+    return webp_map
+
+
 def brand_files() -> None:
     """favicon, touch icon, social cover, robots, sitemap, nojekyll."""
     # Copy pre-existing brand assets (favicon.ico, apple-touch-icon.png,
@@ -244,15 +291,24 @@ def minify_js(js: str) -> str:
     return js.strip()
 
 
-def build_html(style_path: str, script_path: str, minify: bool) -> str:
+def build_html(style_path: str, script_path: str, minify: bool, webp_map: dict | None = None) -> str:
     html = (SRC / "index.template.html").read_text(encoding="utf-8")
+    webp_map = webp_map or {}
+
+    def img_path(token: str, name: str) -> str:
+        """Return assets/img/<name.webp> if a WebP conversion exists, else original."""
+        if token in webp_map:
+            return "assets/img/%s" % webp_map[token]
+        return "assets/img/%s" % name
 
     for token, name in IMAGES.items():
-        html = html.replace('src="__IMG_%s__"' % token, 'src="assets/img/%s"' % name)
-        html = html.replace('href="__IMG_%s__"' % token, 'href="assets/img/%s"' % name)
-        html = html.replace("__IMG_%s__" % token, "assets/img/%s" % name)
+        p = img_path(token, name)
+        html = html.replace('src="__IMG_%s__"' % token, 'src="%s"' % p)
+        html = html.replace('href="__IMG_%s__"' % token, 'href="%s"' % p)
+        html = html.replace("__IMG_%s__" % token, p)
     for token, name in IG_IMAGES.items():
-        html = html.replace("__IMG_%s__" % token, "assets/img/%s" % name)
+        p = img_path(token, name)
+        html = html.replace("__IMG_%s__" % token, p)
     for token, name in VIDEOS.items():
         html = html.replace("__%s__" % token, "assets/video/%s" % name)
 
@@ -333,6 +389,7 @@ def main() -> None:
 
     # media
     copy_media()
+    webp_map = convert_images_to_webp()
 
     # css
     css = build_css(dest_map, minify=True)
@@ -345,7 +402,9 @@ def main() -> None:
     (DIST / "assets" / "js" / "app.js").write_text(js, encoding="utf-8")
 
     # html
-    html = build_html("assets/css/styles.css", "assets/js/app.js", minify=True)
+    html = build_html(
+        "assets/css/styles.css", "assets/js/app.js", minify=True, webp_map=webp_map
+    )
     (DIST / "index.html").write_text(html, encoding="utf-8")
 
     # brand files
